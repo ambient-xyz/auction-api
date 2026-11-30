@@ -3,7 +3,7 @@ use std::io::{self, Read as _};
 
 use ambient_auction_api::{
     instruction::SubmitJobOutputArgs, Auction, Bid, BundleEscrowV2, JobRequest,
-    JobVerificationState, RequestBundle, VerificationState,
+    JobVerificationState, MinerFluxBalance, RequestBundle, VerificationState,
 };
 use base64::Engine as _;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -109,6 +109,7 @@ fn display_bundle_escrow_v2(buffer: Vec<u8>) -> Result<(), String> {
             "policy": data.reserved_v2(),
             "pages": data.lifecycle(),
             "pricing": data.pricing(),
+            "flux_award": data.flux_award(),
         }))
         .unwrap()
     );
@@ -151,6 +152,7 @@ enum Commands {
     Bid,
     Bundle,
     BundleEscrowV2,
+    MinerFluxBalance,
 }
 
 fn parse_string(buf: Vec<u8>) -> Result<String, String> {
@@ -199,5 +201,18 @@ fn main() -> Result<(), String> {
         Commands::Bid => display_generic::<Bid>(buffer),
         Commands::Bundle => display_generic::<RequestBundle>(buffer),
         Commands::BundleEscrowV2 => display_bundle_escrow_v2(buffer),
+        Commands::MinerFluxBalance => {
+            let balance =
+                MinerFluxBalance::from_bytes(&buffer).ok_or("Invalid miner Flux balance")?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "amb": balance.amb,
+                    "lamports": balance.lamports,
+                    "micro_lamports": balance.micro_lamports,
+                })
+            );
+            Ok(())
+        }
     }
 }

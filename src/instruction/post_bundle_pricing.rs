@@ -41,3 +41,12 @@ pub struct PostBundlePricingArgs {
     pub _reserved: [u8; 5],
     pub pricing_entries: [BundleJobPricingV4; MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES],
 }
+
+/// Posts a page that includes fixed Flux awards. Unmarked rows use the ordinary per-token price.
+#[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug, Pod)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[repr(C)]
+pub struct PostFluxBundlePricingArgs {
+    pub pricing: PostBundlePricingArgs,
+    pub flux: crate::FluxPagePricing,
+}

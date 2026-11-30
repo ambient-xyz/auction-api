@@ -49,3 +49,47 @@ impl BundlePricingCommitmentV4Message {
         bytemuck::bytes_of(self)
     }
 }
+
+/// Commits the fixed whole and fractional award for every marked Flux job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
+#[repr(C)]
+pub struct BundleFluxPricingCommitmentMessage {
+    pub pricing: BundlePricingCommitmentV4Message,
+    pub job_bitmap: u32,
+    pub micro_lamports: [u32; MAX_BUNDLE_JOBS],
+    pub _reserved: [u8; 4],
+}
+
+impl BundleFluxPricingCommitmentMessage {
+    pub fn new(
+        bundle_hash: [u8; 32],
+        entries: &[BundleJobPricingV4],
+        job_bitmap: u32,
+        micro_lamports: &[u32],
+    ) -> Option<Self> {
+        if entries.is_empty()
+            || entries.len() > MAX_BUNDLE_JOBS
+            || micro_lamports.len() != entries.len()
+            || job_bitmap == 0
+            || job_bitmap >> entries.len() != 0
+            || micro_lamports.iter().enumerate().any(|(i, &micro)| {
+                micro >= super::MICRO_LAMPORTS_PER_LAMPORT
+                    || (micro != 0 && job_bitmap & (1 << i) == 0)
+            })
+        {
+            return None;
+        }
+        let mut message = Self::zeroed();
+        message.pricing.domain = pad_domain(b"ambient.bundle.flux.pricing.v1");
+        message.pricing.bundle_hash = bundle_hash;
+        message.pricing.pricing_entry_count = u8::try_from(entries.len()).ok()?;
+        message.pricing.pricing_entries[..entries.len()].copy_from_slice(entries);
+        message.job_bitmap = job_bitmap;
+        message.micro_lamports[..entries.len()].copy_from_slice(micro_lamports);
+        Some(message)
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        bytemuck::bytes_of(self)
+    }
+}

@@ -1,3 +1,4 @@
+use super::FluxPagePricing;
 use super::{
     AccountDiscriminator, AccountHeaderV1, AccountLayoutVersion, ParsedAccountLayout, Pubkey,
     CONFIG_POLICY_V2_BUNDLE_VERIFIER_PAGE_RESERVED_BYTES,
@@ -106,10 +107,19 @@ impl<'a> BundleVerifierPageV2Ref<'a> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[std::mem::size_of::<BundleVerifierPageLifecycleV4Data>()..],
-        )
-        .ok()
+        let end =
+            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
+        let start = end - std::mem::size_of::<BundleVerifierPagePricingV4Data>();
+        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+    }
+
+    pub fn flux_pricing(&self) -> Option<&FluxPagePricing> {
+        if self.layout().version != AccountLayoutVersion::V4 {
+            return None;
+        }
+        let start =
+            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
+        bytemuck::try_from_bytes(&self.tail[start..]).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -169,20 +179,38 @@ impl<'a> BundleVerifierPageV2Mut<'a> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[std::mem::size_of::<BundleVerifierPageLifecycleV4Data>()..],
-        )
-        .ok()
+        let end =
+            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
+        let start = end - std::mem::size_of::<BundleVerifierPagePricingV4Data>();
+        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+    }
+
+    pub fn flux_pricing(&self) -> Option<&FluxPagePricing> {
+        if self.layout().version != AccountLayoutVersion::V4 {
+            return None;
+        }
+        let start =
+            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
+        bytemuck::try_from_bytes(&self.tail[start..]).ok()
     }
 
     pub fn pricing_mut(&mut self) -> Option<&mut BundleVerifierPagePricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes_mut(
-            &mut self.tail[std::mem::size_of::<BundleVerifierPageLifecycleV4Data>()..],
-        )
-        .ok()
+        let end =
+            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
+        let start = end - std::mem::size_of::<BundleVerifierPagePricingV4Data>();
+        bytemuck::try_from_bytes_mut(&mut self.tail[start..end]).ok()
+    }
+
+    pub fn flux_pricing_mut(&mut self) -> Option<&mut FluxPagePricing> {
+        if self.layout().version != AccountLayoutVersion::V4 {
+            return None;
+        }
+        let start =
+            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
+        bytemuck::try_from_bytes_mut(&mut self.tail[start..]).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -243,9 +271,10 @@ impl RawBundleVerifierPageV2Data {
         + CONFIG_POLICY_V2_BUNDLE_VERIFIER_PAGE_RESERVED_BYTES;
     pub const LEN_V3: usize = Self::LEN_V1 + std::mem::size_of::<BundleVerifierPageV3SmallData>();
 
-    pub const LEN_V4: usize = Self::LEN_V1
+    pub const LEN_V4_ORIGINAL: usize = Self::LEN_V1
         + std::mem::size_of::<BundleVerifierPageLifecycleV4Data>()
         + std::mem::size_of::<BundleVerifierPagePricingV4Data>();
+    pub const LEN_V4: usize = Self::LEN_V4_ORIGINAL + std::mem::size_of::<FluxPagePricing>();
 
     pub const fn account_len(version: AccountLayoutVersion) -> usize {
         match version {
@@ -255,6 +284,11 @@ impl RawBundleVerifierPageV2Data {
             AccountLayoutVersion::V4 => Self::LEN_V4,
             AccountLayoutVersion::LegacyV0 => 0,
         }
+    }
+
+    fn supports_len(version: AccountLayoutVersion, len: usize) -> bool {
+        (version == AccountLayoutVersion::V4 && len == Self::LEN_V4_ORIGINAL)
+            || (len != 0 && len == Self::account_len(version))
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Option<BundleVerifierPageV2Ref<'_>> {
@@ -268,8 +302,7 @@ impl RawBundleVerifierPageV2Data {
         if layout.discriminator != AccountDiscriminator::BundleVerifierPageV2 {
             return None;
         }
-        let expected_len = Self::account_len(layout.version);
-        if expected_len == 0 || bytes.len() != expected_len {
+        if !Self::supports_len(layout.version, bytes.len()) {
             return None;
         }
 
@@ -290,8 +323,7 @@ impl RawBundleVerifierPageV2Data {
         if layout.discriminator != AccountDiscriminator::BundleVerifierPageV2 {
             return None;
         }
-        let expected_len = Self::account_len(layout.version);
-        if expected_len == 0 || bytes_len != expected_len {
+        if !Self::supports_len(layout.version, bytes_len) {
             return None;
         }
 
@@ -317,8 +349,7 @@ impl RawBundleVerifierPageV2Data {
     }
 
     pub fn write_bytes_with_layout(&self, bytes: &mut [u8], version: AccountLayoutVersion) -> bool {
-        let expected_len = Self::account_len(version);
-        if expected_len == 0 || bytes.len() != expected_len {
+        if !Self::supports_len(version, bytes.len()) {
             return false;
         }
 

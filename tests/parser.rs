@@ -276,6 +276,87 @@ fn pricing_and_page_cleanup() {
 }
 
 #[test]
+fn flux_claim_withdraw_and_fixed_job_pricing() {
+    use ambient_auction_api::{
+        ClaimFluxEarningsArgs, PostFluxBundlePricingArgs, WithdrawFluxEarningsArgs,
+    };
+
+    assert_parsed(
+        (ClaimFluxEarningsArgs {}).to_bytes(),
+        5,
+        &[1, 2, 3, 4, 5],
+        json!({"type": "claim_flux_earnings", "info": {
+            "payer": key(1), "bundle_escrow": key(2), "miner_balance": key(3),
+            "requester_refund_recipient": key(4), "system_program": key(5)
+        }}),
+    );
+    assert_parsed(
+        (WithdrawFluxEarningsArgs {}).to_bytes(),
+        2,
+        &[1, 2],
+        json!({"type":"withdraw_flux_earnings", "info":{"miner": key(1), "miner_balance": key(2)}}),
+    );
+    let mut post = PostFluxBundlePricingArgs::zeroed();
+    post.pricing.pricing_entry_count = 1;
+    post.pricing.pricing_entries[0] = BundleJobPricingV4 {
+        job_id: [7; 32].into(),
+        max_output_tokens: 512,
+        price_per_output_token: 22,
+    };
+    post.flux.job_bitmap = 1;
+    post.flux.micro_lamports[0] = 48_000;
+    let accounts = [[0; 32]; 6];
+    let parsed = parse_instruction(&post.to_bytes(), &accounts).unwrap();
+    assert_eq!(
+        parsed.info["pricing_entries"][0],
+        json!({
+            "job_id": key(7), "max_output_tokens": 512,
+            "flux_award_lamports": 22, "flux_award_micro_lamports": 48_000,
+        })
+    );
+}
+
+#[test]
+fn finalize_preserves_historical_padding() {
+    use ambient_auction_api::{
+        parser::parse_instruction_with_flux, FinalizeBundleVerificationV2Args,
+    };
+
+    let accounts = [[0; 32]; 6];
+    let finalize = FinalizeBundleVerificationV2Args {
+        winner_payout_lamports: 22,
+        verdict: VerificationVerdictV2::Verified,
+        ..FinalizeBundleVerificationV2Args::zeroed()
+    };
+    let ordinary = parse_instruction(&finalize.to_bytes(), &accounts).unwrap();
+    assert!(ordinary.info.get("winner_payout_micro_lamports").is_none());
+    assert_eq!(
+        parse_instruction_with_flux(&finalize.to_bytes(), &accounts).unwrap(),
+        ordinary
+    );
+    let padded = FinalizeBundleVerificationV2Args {
+        _reserved: [0, 0, 0, 0, 0, 1],
+        ..finalize
+    }
+    .to_bytes();
+    assert_eq!(parse_instruction(&padded, &accounts).unwrap(), ordinary);
+    assert_eq!(
+        parse_instruction_with_flux(&padded, &accounts),
+        Err(ParseInstructionError::InstructionNotParsable)
+    );
+    for micro in [0, 48_000] {
+        let data = finalize.with_flux_remainder(micro).to_bytes();
+        assert_eq!(parse_instruction(&data, &accounts).unwrap(), ordinary);
+        let mut expected = ordinary.clone();
+        expected.info["winner_payout_micro_lamports"] = json!(micro);
+        assert_eq!(
+            parse_instruction_with_flux(&data, &accounts).unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
 fn settlement_commits() {
     assert_parsed(
         CommitAuctionSettlementV3Args {

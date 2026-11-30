@@ -122,6 +122,28 @@ pub struct FinalizeBundleVerificationV2Args {
     pub _reserved: [u8; 6],
 }
 
+impl FinalizeBundleVerificationV2Args {
+    pub fn with_flux_remainder(mut self, micro_lamports: u32) -> Self {
+        self._reserved = [0; 6];
+        self._reserved[0] = 1;
+        self._reserved[1..5].copy_from_slice(&micro_lamports.to_le_bytes());
+        self
+    }
+
+    /// The outer option rejects malformed encodings. The inner option distinguishes
+    /// an ordinary payout from a Flux payout with a zero remainder.
+    pub fn flux_remainder(&self) -> Option<Option<u32>> {
+        match self._reserved {
+            [0, 0, 0, 0, 0, 0] => Some(None),
+            [1, a, b, c, d, 0] => {
+                let micro = u32::from_le_bytes([a, b, c, d]);
+                (micro < crate::MICRO_LAMPORTS_PER_LAMPORT).then_some(Some(micro))
+            }
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug, Pod)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
 #[repr(C)]
@@ -144,6 +166,15 @@ pub struct FinalizeBundleVerificationV2Message {
 }
 
 impl FinalizeBundleVerificationV2Message {
+    /// Binds the Flux payout mode and its fraction without changing the size
+    /// of the message or the bytes signed for ordinary auctions.
+    pub fn with_flux_remainder(mut self, micro_lamports: u32) -> Self {
+        self._reserved1 = [0; 7];
+        self._reserved1[0] = 1;
+        self._reserved1[1..5].copy_from_slice(&micro_lamports.to_le_bytes());
+        self
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         bundle_escrow: [u8; PUBKEY_BYTES],
