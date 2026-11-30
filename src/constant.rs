@@ -14,6 +14,7 @@ pub const AUCTION_SEED: &[u8] = b"auction";
 pub const CONFIG_SEED: &[u8] = b"global_config";
 pub const CONFIG_POLICY_V2_SEED: &[u8] = b"policy_v2";
 pub const BUNDLE_ESCROW_V2_SEED: &[u8] = b"bundle_escrow_v2";
+pub const MINER_FLUX_BALANCE_SEED: &[u8] = b"miner_flux_balance";
 pub const BUNDLE_VERIFIER_PAGE_V2_SEED: &[u8] = b"bundle_verifier_page_v2";
 pub const BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED: &[u8] = b"bundle_dispute_verifier_page_v2";
 pub const BUNDLE_VERIFICATION_DISPUTE_V2_SEED: &[u8] = b"bundle_verification_dispute_v2";
