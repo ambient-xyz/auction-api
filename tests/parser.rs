@@ -450,7 +450,7 @@ fn historical_and_current_policy_updates() {
     }});
     assert_eq!(historical.to_bytes().len(), 161);
     assert_parsed(historical.to_bytes(), 2, &[3, 1], expected.clone());
-    let current = SetConfigPolicyV2Args {
+    let mut current = SetConfigPolicyV2Args {
         patch_kind: ConfigPolicyV2PatchKind::DISPUTE_SETTINGS,
         authority_index: 4,
         authority: historical.authority,
@@ -473,10 +473,16 @@ fn historical_and_current_policy_updates() {
     current_expected["info"]["dispute_verification_window_slots"] = json!(32);
     current_expected["info"]["paid_verification_dispute_window_slots"] = json!(33);
     current_expected["info"]["paid_verification_dispute_bond_lamports"] = json!(34);
+    assert_parsed(current.to_bytes(), 2, &[3, 1], current_expected.clone());
+    current.patch_kind = ConfigPolicyV2PatchKind::PAID_DISPUTE_BOND_RATE;
+    current.set_paid_dispute_bond_bps(375);
+    current_expected["info"]["patch_kind"] = json!({"name": "paid_dispute_bond_rate", "value": 8});
+    current_expected["info"]["paid_dispute_bond_bps"] = json!(375);
     assert_parsed(current.to_bytes(), 2, &[3, 1], current_expected);
     for (kind, name) in [
         (6, "small_credit_slash_authority"),
         (7, "small_credit_settings"),
+        (8, "unknown"),
         (200, "unknown"),
     ] {
         historical.patch_kind = ConfigPolicyV2PatchKind(kind);
