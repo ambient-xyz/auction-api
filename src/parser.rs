@@ -3,17 +3,18 @@
 use {
     crate::instruction::{
         AnchorReplaySpansV1Args, AuctionInstruction, AuthorizeBundleDisputeEvidenceV4Args,
-        ClaimSmallCreditsV4Args, ClaimVerifierLstakeV2Args, ClaimWinnerLstakeV2Args,
-        CloseBundleVerifierPageV4Args, CommitAuctionSettlementV2Args,
+        ClaimFluxEarningsArgs, ClaimSmallCreditsV4Args, ClaimVerifierLstakeV2Args,
+        ClaimWinnerLstakeV2Args, CloseBundleVerifierPageV4Args, CommitAuctionSettlementV2Args,
         CommitAuctionSettlementV3Args, CommitSmallAuctionSettlementV4Args,
         DisputeBundleVerificationV2Args, ExpireBundleEscrowV2Args,
         FinalizeBundleVerificationV2Args, InitBundleVerifierPageV2Args,
         InitConfigPolicySmallV3Args, InitConfigPolicyV2Args, OpenBundleEscrowV2Args,
         OpenBundleEscrowV4Args, OpenPricedBundleEscrowV4Args, OpenSmallBundleEscrowV4Args,
         PlaceBidArgs, PostBundlePricingArgs, PostBundleResultV2Args, PostBundleResultV3Args,
-        RequestJobArgs, RevealBidArgs, SealBundlePricingArgs, SelectBundleVerifiersV2Args,
-        SetConfigPolicyReplayV1Args, SetConfigPolicySmallV3Args, SetConfigPolicyV2Args,
-        SlashSmallCreditsArgs, SubmitJobOutputArgs, SubmitValidationArgs,
+        PostFluxBundlePricingArgs, RequestJobArgs, RevealBidArgs, SealBundlePricingArgs,
+        SelectBundleVerifiersV2Args, SetConfigPolicyReplayV1Args, SetConfigPolicySmallV3Args,
+        SetConfigPolicyV2Args, SlashSmallCreditsArgs, SubmitJobOutputArgs, SubmitValidationArgs,
+        WithdrawFluxEarningsArgs,
     },
     crate::{
         BundleVerificationDisputeV2Kind, ConfigPolicyV2AuthorityKind, ConfigPolicyV2Flag,
@@ -357,22 +358,54 @@ pub fn parse_instruction(
             }
             let finalize =
                 read_auction_instruction::<FinalizeBundleVerificationV2Args>(&data[1..])?;
+            let mut info = json!({
+                "coordinator": pubkey(&accounts[0]),
+                "bundle_escrow": pubkey(&accounts[1]),
+                "winner_node": pubkey(&accounts[2]),
+                "requester_refund_recipient": pubkey(&accounts[3]),
+                "instructions_sysvar": pubkey(&accounts[4]),
+                "config_policy": pubkey(&accounts[5]),
+                "bundle_verifier_pages": accounts[6..].iter().map(pubkey)
+                    .collect::<Vec<_>>(),
+                "verification_hash": BASE64_STANDARD.encode(finalize.verification_hash),
+                "accepted_output_tokens": finalize.accepted_output_tokens,
+                "winner_payout_lamports": finalize.winner_payout_lamports,
+                "verdict": verification_verdict(finalize.verdict),
+                "quorum_verifier_bitmap": finalize.quorum_verifier_bitmap,
+            });
+            if let Some(micro) = finalize
+                .flux_remainder()
+                .ok_or(ParseInstructionError::InstructionNotParsable)?
+            {
+                info["winner_payout_micro_lamports"] = json!(micro);
+            }
             Ok(ParsedInstruction {
                 instruction_type: "finalize_bundle_verification_v2".to_string(),
+                info,
+            })
+        }
+        AuctionInstruction::WithdrawFluxEarnings => {
+            check_num_auction_accounts(accounts, 2)?;
+            read_auction_instruction::<WithdrawFluxEarningsArgs>(&data[1..])?;
+            Ok(ParsedInstruction {
+                instruction_type: "withdraw_flux_earnings".to_string(),
                 info: json!({
-                    "coordinator": pubkey(&accounts[0]),
+                    "miner": pubkey(&accounts[0]),
+                    "miner_balance": pubkey(&accounts[1]),
+                }),
+            })
+        }
+        AuctionInstruction::ClaimFluxEarnings => {
+            check_num_auction_accounts(accounts, 5)?;
+            read_auction_instruction::<ClaimFluxEarningsArgs>(&data[1..])?;
+            Ok(ParsedInstruction {
+                instruction_type: "claim_flux_earnings".to_string(),
+                info: json!({
+                    "payer": pubkey(&accounts[0]),
                     "bundle_escrow": pubkey(&accounts[1]),
-                    "winner_node": pubkey(&accounts[2]),
+                    "miner_balance": pubkey(&accounts[2]),
                     "requester_refund_recipient": pubkey(&accounts[3]),
-                    "instructions_sysvar": pubkey(&accounts[4]),
-                    "config_policy": pubkey(&accounts[5]),
-                    "bundle_verifier_pages": accounts[6..].iter().map(pubkey)
-                        .collect::<Vec<_>>(),
-                    "verification_hash": BASE64_STANDARD.encode(finalize.verification_hash),
-                    "accepted_output_tokens": finalize.accepted_output_tokens,
-                    "winner_payout_lamports": finalize.winner_payout_lamports,
-                    "verdict": verification_verdict(finalize.verdict),
-                    "quorum_verifier_bitmap": finalize.quorum_verifier_bitmap,
+                    "system_program": pubkey(&accounts[4]),
                 }),
             })
         }
@@ -704,7 +737,23 @@ pub fn parse_instruction(
         }
         AuctionInstruction::PostBundlePricing => {
             check_num_auction_accounts(accounts, 3)?;
-            let post = read_auction_instruction::<PostBundlePricingArgs>(&data[1..])?;
+
+            let (post, flux) = if data.len() == 1 + size_of::<PostFluxBundlePricingArgs>() {
+                let args = read_auction_instruction::<PostFluxBundlePricingArgs>(&data[1..])?;
+                if args.flux.job_bitmap == 0
+                    || !args
+                        .flux
+                        .is_valid(usize::from(args.pricing.pricing_entry_count))
+                {
+                    return Err(ParseInstructionError::InstructionNotParsable);
+                }
+                (args.pricing, args.flux)
+            } else {
+                (
+                    read_auction_instruction::<PostBundlePricingArgs>(&data[1..])?,
+                    crate::FluxPagePricing::default(),
+                )
+            };
             Ok(ParsedInstruction {
                 instruction_type: "post_bundle_pricing".to_string(),
                 info: json!({
@@ -713,11 +762,19 @@ pub fn parse_instruction(
                     "bundle_verifier_page": pubkey(&accounts[2]),
                     "page_index": post.page_index,
                     "pricing_entry_count": post.pricing_entry_count,
-                    "pricing_entries": post.pricing_entries.iter().take(usize::from(post.pricing_entry_count)).map(|entry| json!({
-                        "job_id": auction_pubkey(entry.job_id),
-                        "max_output_tokens": entry.max_output_tokens,
-                        "price_per_output_token": entry.price_per_output_token,
-                    })).collect::<Vec<_>>(),
+                    "pricing_entries": post.pricing_entries.iter().take(usize::from(post.pricing_entry_count)).enumerate().map(|(i, entry)| {
+                        let mut row = json!({
+                            "job_id": auction_pubkey(entry.job_id),
+                            "max_output_tokens": entry.max_output_tokens,
+                        });
+                        if flux.is_flux(i) {
+                            row["flux_award_lamports"] = json!(entry.price_per_output_token);
+                            row["flux_award_micro_lamports"] = json!(flux.micro_lamports[i]);
+                        } else {
+                            row["price_per_output_token"] = json!(entry.price_per_output_token);
+                        }
+                        row
+                    }).collect::<Vec<_>>(),
                 }),
             })
         }
