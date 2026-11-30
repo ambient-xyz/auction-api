@@ -484,7 +484,7 @@ pub fn parse_instruction(
             let mut info = json!({
                 "authority": pubkey(&accounts[0]),
                 "config_policy": pubkey(&accounts[1]),
-                "patch_kind": config_policy_patch_kind(set.patch_kind),
+                "patch_kind": config_policy_patch_kind(set.patch_kind, small_credit_enabled.is_some()),
                 "authority_kind": config_policy_authority_kind(set.authority_kind),
                 "authority_index": set.authority_index,
                 "v2_verifiers_per_auction": set.v2_verifiers_per_auction,
@@ -508,6 +508,9 @@ pub fn parse_instruction(
                     json!(set.paid_verification_dispute_window_slots);
                 info["paid_verification_dispute_bond_lamports"] =
                     json!(set.paid_verification_dispute_bond_lamports);
+                if set.patch_kind == ConfigPolicyV2PatchKind::PAID_DISPUTE_BOND_RATE {
+                    info["paid_dispute_bond_bps"] = json!(set.paid_dispute_bond_bps());
+                }
             }
             Ok(ParsedInstruction {
                 instruction_type: "set_config_policy_v2".to_string(),
@@ -871,7 +874,7 @@ fn config_policy_flags(flags: ConfigPolicyV2Flags) -> Value {
     })
 }
 
-fn config_policy_patch_kind(kind: ConfigPolicyV2PatchKind) -> Value {
+fn config_policy_patch_kind(kind: ConfigPolicyV2PatchKind, historical: bool) -> Value {
     let name = if kind == ConfigPolicyV2PatchKind::FLAGS {
         "flags"
     } else if kind == ConfigPolicyV2PatchKind::AUTHORITY {
@@ -888,6 +891,8 @@ fn config_policy_patch_kind(kind: ConfigPolicyV2PatchKind) -> Value {
         "small_credit_slash_authority"
     } else if kind == ConfigPolicyV2PatchKind::SMALL_CREDIT_SETTINGS {
         "small_credit_settings"
+    } else if !historical && kind == ConfigPolicyV2PatchKind::PAID_DISPUTE_BOND_RATE {
+        "paid_dispute_bond_rate"
     } else {
         "unknown"
     };
