@@ -20,6 +20,7 @@ mod dispute_bundle_verification_v2;
 mod end_auction;
 mod expire_bundle_escrow_v2;
 mod finalize_bundle_verification_v2;
+mod flux_earnings;
 mod init_bundle;
 mod init_bundle_verifier_page_v2;
 mod init_config;
@@ -54,6 +55,7 @@ pub use dispute_bundle_verification_v2::*;
 pub use end_auction::*;
 pub use expire_bundle_escrow_v2::*;
 pub use finalize_bundle_verification_v2::*;
+pub use flux_earnings::*;
 pub use init_bundle::*;
 pub use init_bundle_verifier_page_v2::*;
 pub use init_config::*;
@@ -110,6 +112,8 @@ pub enum AuctionInstruction {
     CommitAuctionSettlementV3 = 33,
     OpenSmallBundleEscrowV4 = 34,
     CommitSmallAuctionSettlementV4 = 35,
+    ClaimFluxEarnings = 41,
+    WithdrawFluxEarnings = 42,
 }
 
 #[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug)]
@@ -205,6 +209,9 @@ impl_instruction_data!(
     SlashSmallCreditsArgs => SlashSmallCredits,
     OpenPricedBundleEscrowV4Args => OpenPricedBundleEscrowV4,
     PostBundlePricingArgs => PostBundlePricing,
+    PostFluxBundlePricingArgs => PostBundlePricing,
+    ClaimFluxEarningsArgs => ClaimFluxEarnings,
+    WithdrawFluxEarningsArgs => WithdrawFluxEarnings,
     SealBundlePricingArgs => SealBundlePricing,
     CommitAuctionSettlementV3Args => CommitAuctionSettlementV3,
     OpenSmallBundleEscrowV4Args => OpenSmallBundleEscrowV4,

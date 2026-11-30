@@ -1,3 +1,4 @@
+use super::FluxEscrowAward;
 use super::{
     AccountDiscriminator, AccountHeaderV1, AccountLayoutVersion, ParsedAccountLayout, Pubkey,
     RequestTier, CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES,
@@ -164,11 +165,17 @@ impl<'a> BundleEscrowV2Ref<'a> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                + std::mem::size_of::<BundleEscrowLifecycleV4Data>()..],
-        )
-        .ok()
+        let end = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
+        let start = end - std::mem::size_of::<BundleEscrowPricingV4Data>();
+        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+    }
+
+    pub fn flux_award(&self) -> Option<&FluxEscrowAward> {
+        if self.layout().version != AccountLayoutVersion::V4 {
+            return None;
+        }
+        let start = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
+        bytemuck::try_from_bytes(&self.tail[start..]).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -248,22 +255,34 @@ impl<'a> BundleEscrowV2Mut<'a> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                + std::mem::size_of::<BundleEscrowLifecycleV4Data>()..],
-        )
-        .ok()
+        let end = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
+        let start = end - std::mem::size_of::<BundleEscrowPricingV4Data>();
+        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+    }
+
+    pub fn flux_award(&self) -> Option<&FluxEscrowAward> {
+        if self.layout().version != AccountLayoutVersion::V4 {
+            return None;
+        }
+        let start = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
+        bytemuck::try_from_bytes(&self.tail[start..]).ok()
     }
 
     pub fn pricing_mut(&mut self) -> Option<&mut BundleEscrowPricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes_mut(
-            &mut self.tail[CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                + std::mem::size_of::<BundleEscrowLifecycleV4Data>()..],
-        )
-        .ok()
+        let end = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
+        let start = end - std::mem::size_of::<BundleEscrowPricingV4Data>();
+        bytemuck::try_from_bytes_mut(&mut self.tail[start..end]).ok()
+    }
+
+    pub fn flux_award_mut(&mut self) -> Option<&mut FluxEscrowAward> {
+        if self.layout().version != AccountLayoutVersion::V4 {
+            return None;
+        }
+        let start = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
+        bytemuck::try_from_bytes_mut(&mut self.tail[start..]).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -395,9 +414,10 @@ impl RawBundleEscrowV2Data {
 
     pub const LEN_V3: usize = Self::LEN_V1 + std::mem::size_of::<BundleEscrowV3SmallData>();
 
-    pub const LEN_V4: usize = Self::LEN_V2
+    pub const LEN_V4_ORIGINAL: usize = Self::LEN_V2
         + std::mem::size_of::<BundleEscrowLifecycleV4Data>()
         + std::mem::size_of::<BundleEscrowPricingV4Data>();
+    pub const LEN_V4: usize = Self::LEN_V4_ORIGINAL + std::mem::size_of::<FluxEscrowAward>();
 
     pub const fn account_len(version: AccountLayoutVersion) -> usize {
         match version {
@@ -407,6 +427,11 @@ impl RawBundleEscrowV2Data {
             AccountLayoutVersion::V4 => Self::LEN_V4,
             AccountLayoutVersion::LegacyV0 => 0,
         }
+    }
+
+    fn supports_len(version: AccountLayoutVersion, len: usize) -> bool {
+        (version == AccountLayoutVersion::V4 && len == Self::LEN_V4_ORIGINAL)
+            || (len != 0 && len == Self::account_len(version))
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Option<BundleEscrowV2Ref<'_>> {
@@ -420,8 +445,7 @@ impl RawBundleEscrowV2Data {
         if layout.discriminator != AccountDiscriminator::BundleEscrowV2 {
             return None;
         }
-        let expected_len = Self::account_len(layout.version);
-        if expected_len == 0 || bytes.len() != expected_len {
+        if !Self::supports_len(layout.version, bytes.len()) {
             return None;
         }
 
@@ -442,8 +466,7 @@ impl RawBundleEscrowV2Data {
         if layout.discriminator != AccountDiscriminator::BundleEscrowV2 {
             return None;
         }
-        let expected_len = Self::account_len(layout.version);
-        if expected_len == 0 || bytes_len != expected_len {
+        if !Self::supports_len(layout.version, bytes_len) {
             return None;
         }
 
@@ -469,8 +492,7 @@ impl RawBundleEscrowV2Data {
     }
 
     pub fn write_bytes_with_layout(&self, bytes: &mut [u8], version: AccountLayoutVersion) -> bool {
-        let expected_len = Self::account_len(version);
-        if expected_len == 0 || bytes.len() != expected_len {
+        if !Self::supports_len(version, bytes.len()) {
             return false;
         }
 
