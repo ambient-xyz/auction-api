@@ -196,9 +196,13 @@ fn bundle_escrow_v4_combined_layout_is_stable() {
     assert_eq!(offset_of!(BundleEscrowPricingV4Data, pricing_sealed), 1);
     assert_eq!(offset_of!(BundleEscrowPricingV4Data, _reserved0), 2);
     assert_eq!(offset_of!(BundleEscrowPricingV4Data, pricing_commitment), 8);
-    assert_eq!(BundleEscrowV2::LEN_V4, 656);
+    assert_eq!(BundleEscrowV2::LEN_V4_ORIGINAL, 656);
     assert_eq!(
         BundleEscrowV2::LEN_V4,
+        BundleEscrowV2::LEN_V4_ORIGINAL + size_of::<ambient_auction_api::FluxEscrowAward>()
+    );
+    assert_eq!(
+        BundleEscrowV2::LEN_V4_ORIGINAL,
         BundleEscrowV2::LEN_V2
             + size_of::<BundleEscrowLifecycleV4Data>()
             + size_of::<BundleEscrowPricingV4Data>()

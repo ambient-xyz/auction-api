@@ -103,9 +103,13 @@ fn bundle_verifier_page_v4_combined_layout_is_stable() {
         8
     );
 
-    assert_eq!(BundleVerifierPageV2::LEN_V4, 1_200);
+    assert_eq!(BundleVerifierPageV2::LEN_V4_ORIGINAL, 1_200);
     assert_eq!(
         BundleVerifierPageV2::LEN_V4,
+        BundleVerifierPageV2::LEN_V4_ORIGINAL + size_of::<ambient_auction_api::FluxPagePricing>()
+    );
+    assert_eq!(
+        BundleVerifierPageV2::LEN_V4_ORIGINAL,
         BundleVerifierPageV2::LEN_V1
             + size_of::<BundleVerifierPageLifecycleV4Data>()
             + size_of::<BundleVerifierPagePricingV4Data>()

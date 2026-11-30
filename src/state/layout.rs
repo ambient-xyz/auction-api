@@ -24,6 +24,7 @@ pub enum AccountDiscriminator {
     BundleVerifierPageV2 = 9,
     BundleVerificationDisputeV2 = 10,
     ReplayAnchorV1 = 11,
+    MinerFluxBalance = 13,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive, IntoPrimitive, Zeroable)]
