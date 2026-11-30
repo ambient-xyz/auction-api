@@ -52,13 +52,36 @@ pub enum ParseInstructionError {
 /// Formats auction instruction data and resolved account addresses as JSON fields.
 ///
 /// `data` includes the instruction number. `accounts` contains addresses in
-/// instruction order, including duplicates and optional accounts.
+/// instruction order, including duplicates and optional accounts. This parser
+/// ignores the six bytes reserved by historical finalization instructions.
 ///
 /// # Errors
 /// Returns an error for unsupported or malformed data, or incompatible accounts.
 pub fn parse_instruction(
     data: &[u8],
     accounts: &[[u8; 32]],
+) -> Result<ParsedInstruction, ParseInstructionError> {
+    parse_instruction_inner(data, accounts, false)
+}
+
+/// Parses instructions from a program version that supports exact Flux payouts.
+///
+/// This reads the Flux fraction from finalization bytes that older versions
+/// ignored. Use [`parse_instruction`] for historical or unknown versions.
+///
+/// # Errors
+/// Returns the same errors as [`parse_instruction`] and rejects malformed Flux fractions.
+pub fn parse_instruction_with_flux(
+    data: &[u8],
+    accounts: &[[u8; 32]],
+) -> Result<ParsedInstruction, ParseInstructionError> {
+    parse_instruction_inner(data, accounts, true)
+}
+
+fn parse_instruction_inner(
+    data: &[u8],
+    accounts: &[[u8; 32]],
+    decode_flux_remainder: bool,
 ) -> Result<ParsedInstruction, ParseInstructionError> {
     let discriminator = data
         .first()
@@ -356,11 +379,13 @@ pub fn parse_instruction(
                 "verdict": verification_verdict(finalize.verdict),
                 "quorum_verifier_bitmap": finalize.quorum_verifier_bitmap,
             });
-            if let Some(micro) = finalize
-                .flux_remainder()
-                .ok_or(ParseInstructionError::InstructionNotParsable)?
-            {
-                info["winner_payout_micro_lamports"] = json!(micro);
+            if decode_flux_remainder {
+                if let Some(micro) = finalize
+                    .flux_remainder()
+                    .ok_or(ParseInstructionError::InstructionNotParsable)?
+                {
+                    info["winner_payout_micro_lamports"] = json!(micro);
+                }
             }
             Ok(ParsedInstruction {
                 instruction_type: "finalize_bundle_verification_v2".to_string(),

@@ -9,25 +9,28 @@ ordering, or account layouts are therefore protocol changes.
 
 `AccountLayoutVersion::V4` combines lifecycle, Small credit, and pricing metadata.
 Lifecycle metadata records page allocation, deadlines, and credit amounts.
-V4 escrows use 656 bytes, and V4 verifier pages use 1,200 bytes.
+New V4 escrows use 672 bytes, and new V4 verifier pages use 1,232 bytes.
+The readers also accept the original 656-byte escrows and 1,200-byte verifier pages.
 Both readers reject headers 5 and 6 and retired lengths of 616 and 904 bytes.
 Existing V1, V2, and SmallV3 layouts and instruction encodings stay unchanged.
 The policy default selects V4. `OpenBundleEscrowV4` keeps instruction number 26.
 `OpenPricedBundleEscrowV4` keeps instruction number 30.
-Instruction numbers, payload bytes, and account order stay unchanged.
+Ordinary pricing keeps its existing instruction numbers, payloads, and account order.
 
 A pricing commitment is a hash of the agreed job prices.
-Hash the exact bytes from `BundlePricingCommitmentV4Message::as_bytes()`.
+For an ordinary bundle, hash the bytes from `BundlePricingCommitmentV4Message::as_bytes()`.
 The message contains the zero-padded `ambient.bundle.pricing.v6` domain, bundle
 hash, entry count, and ordered pricing entries. Unused entries and reserved bytes
 are zero-filled.
+For a bundle with Flux jobs, hash the bytes from `BundleFluxPricingCommitmentMessage::as_bytes()`.
+These bytes identify the Flux jobs and include their payouts to a millionth of a lamport.
 
 For V4 pages, evidence hashes cover the V1 prefix and all six input-token values.
 They exclude rent and pricing metadata. The pricing commitment authenticates pricing separately.
 The `lifecycle()` and `pricing()` accessors read separate metadata slices.
 Dispute accounts expose `evidence()` and `evidence_mut()`.
 The API removes former V5 and V6 source names without compatibility aliases.
-The pricing domain retains its literal `ambient.bundle.pricing.v6` bytes to preserve commitment hashes.
+Ordinary pricing keeps its `ambient.bundle.pricing.v6` domain to preserve commitment hashes.
 Other signature domains stay unchanged. New evidence hashes include account header 4.
 
 `ConfigPolicyV2` exposes `small_credit_mint`, `small_credit_enabled`,
@@ -47,6 +50,10 @@ The optional `parser` feature exposes `parser::parse_instruction` for RPC client
 It accepts instruction bytes and 32-byte account addresses in instruction order.
 It returns the instruction name and JSON fields. It preserves the JSON format
 from Agave's auction transaction parser, including historical instruction formats.
+Earlier programs ignored six bytes in each finalization instruction.
+If the transaction comes from a program version that supports exact Flux payouts, use `parser::parse_instruction_with_flux`.
+It reads the payout fraction from those bytes, including a marked zero fraction.
+If the program version is unknown, use `parser::parse_instruction`.
 It does not validate whether the program accepts or authorizes the instruction.
 The feature adds no Solana SDK or command-line dependencies and stays disabled by default.
 

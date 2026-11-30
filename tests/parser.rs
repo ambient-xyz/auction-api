@@ -278,8 +278,7 @@ fn pricing_and_page_cleanup() {
 #[test]
 fn flux_claim_withdraw_and_fixed_job_pricing() {
     use ambient_auction_api::{
-        ClaimFluxEarningsArgs, FinalizeBundleVerificationV2Args, PostFluxBundlePricingArgs,
-        WithdrawFluxEarningsArgs,
+        ClaimFluxEarningsArgs, PostFluxBundlePricingArgs, WithdrawFluxEarningsArgs,
     };
 
     assert_parsed(
@@ -315,9 +314,46 @@ fn flux_claim_withdraw_and_fixed_job_pricing() {
             "flux_award_lamports": 22, "flux_award_micro_lamports": 48_000,
         })
     );
-    let finalize = FinalizeBundleVerificationV2Args::zeroed().with_flux_remainder(48_000);
-    let parsed = parse_instruction(&finalize.to_bytes(), &accounts).unwrap();
-    assert_eq!(parsed.info["winner_payout_micro_lamports"], 48_000);
+}
+
+#[test]
+fn finalize_preserves_historical_padding() {
+    use ambient_auction_api::{
+        parser::parse_instruction_with_flux, FinalizeBundleVerificationV2Args,
+    };
+
+    let accounts = [[0; 32]; 6];
+    let finalize = FinalizeBundleVerificationV2Args {
+        winner_payout_lamports: 22,
+        verdict: VerificationVerdictV2::Verified,
+        ..FinalizeBundleVerificationV2Args::zeroed()
+    };
+    let ordinary = parse_instruction(&finalize.to_bytes(), &accounts).unwrap();
+    assert!(ordinary.info.get("winner_payout_micro_lamports").is_none());
+    assert_eq!(
+        parse_instruction_with_flux(&finalize.to_bytes(), &accounts).unwrap(),
+        ordinary
+    );
+    let padded = FinalizeBundleVerificationV2Args {
+        _reserved: [0, 0, 0, 0, 0, 1],
+        ..finalize
+    }
+    .to_bytes();
+    assert_eq!(parse_instruction(&padded, &accounts).unwrap(), ordinary);
+    assert_eq!(
+        parse_instruction_with_flux(&padded, &accounts),
+        Err(ParseInstructionError::InstructionNotParsable)
+    );
+    for micro in [0, 48_000] {
+        let data = finalize.with_flux_remainder(micro).to_bytes();
+        assert_eq!(parse_instruction(&data, &accounts).unwrap(), ordinary);
+        let mut expected = ordinary.clone();
+        expected.info["winner_payout_micro_lamports"] = json!(micro);
+        assert_eq!(
+            parse_instruction_with_flux(&data, &accounts).unwrap(),
+            expected
+        );
+    }
 }
 
 #[test]
