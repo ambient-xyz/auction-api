@@ -115,7 +115,23 @@ fn replay_settings_patch_payload_is_distinct() {
 fn escrow_lifecycle_carries_the_replay_flag() {
     assert_eq!(offset_of!(BundleEscrowLifecycleV4Data, exact_replay), 2);
     assert_eq!(std::mem::size_of::<BundleEscrowLifecycleV4Data>(), 48);
-    assert_eq!(BundleEscrowV2::account_len(AccountLayoutVersion::V4), 656);
+    assert_eq!(BundleEscrowV2::LEN_V4_ORIGINAL, 656);
+    assert_eq!(BundleEscrowV2::account_len(AccountLayoutVersion::V4), 672);
+    for size in [656, 672] {
+        let mut bytes = vec![0; size];
+        assert!(
+            BundleEscrowV2::default().write_bytes_with_layout(&mut bytes, AccountLayoutVersion::V4)
+        );
+        bytes[570] = 1;
+        assert_eq!(
+            BundleEscrowV2::from_bytes(&bytes)
+                .unwrap()
+                .lifecycle()
+                .unwrap()
+                .exact_replay,
+            1
+        );
+    }
 }
 
 #[test]
