@@ -28,6 +28,36 @@ fn native_units_carry_without_losing_a_fraction() {
 }
 
 #[test]
+fn paid_dispute_bond_includes_the_saved_flux_fraction() {
+    let flux_size = BundleEscrowV2::LEN_V4;
+    for (size, whole, micro, bps, expected) in [
+        (flux_size, 1_900, 0, 100, Some(19)),
+        (flux_size, 1_900, 48_000, 100, Some(20)),
+        (flux_size, 1_900, 48_000, 0, Some(19)),
+        (flux_size, 50, 10_000, 7_500, Some(38)),
+        (BundleEscrowV2::LEN_V4_ORIGINAL, 1_901, 0, 100, Some(20)),
+        (flux_size, u64::MAX, 1, 10_000, None),
+    ] {
+        let mut bytes = vec![0; size];
+        let mut payout = BundleEscrowV2 {
+            winner_payout_lamports: whole,
+            ..Default::default()
+        };
+        payout.set_paid_dispute_bond_bps(bps);
+        assert!(payout.write_bytes_with_layout(&mut bytes, AccountLayoutVersion::V4));
+        let mut escrow = BundleEscrowV2::from_bytes_mut(&mut bytes).unwrap();
+        if let Some(award) = escrow.flux_award_mut() {
+            award.has_flux_pricing = 1;
+            award.lamports = 22; // The rest of the whole payout comes from ordinary jobs.
+            award.micro_lamports = micro;
+        }
+        assert_eq!(escrow.paid_dispute_bond_lamports(19), expected);
+        let escrow = BundleEscrowV2::from_bytes(&bytes).unwrap();
+        assert_eq!(escrow.paid_dispute_bond_lamports(19), expected);
+    }
+}
+
+#[test]
 fn exact_awards_bind_the_marked_rows_and_remainders() {
     let entries = [BundleJobPricingV4::default(); 2];
     let ordinary = BundlePricingCommitmentV4Message::new([1; 32], &entries).unwrap();

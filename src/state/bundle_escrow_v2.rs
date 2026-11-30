@@ -1,7 +1,7 @@
-use super::FluxEscrowAward;
 use super::{
-    AccountDiscriminator, AccountHeaderV1, AccountLayoutVersion, ParsedAccountLayout, Pubkey,
-    RequestTier, CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES,
+    AccountDiscriminator, AccountHeaderV1, AccountLayoutVersion, FluxEscrowAward,
+    ParsedAccountLayout, Pubkey, RequestTier, CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES,
+    MICRO_LAMPORTS_PER_LAMPORT,
 };
 use crate::MAX_VERIFIERS_PER_AUCTION;
 use bytemuck::{Pod, Zeroable};
@@ -149,6 +149,11 @@ pub struct BundleEscrowV2Mut<'a> {
 }
 
 impl<'a> BundleEscrowV2Ref<'a> {
+    /// Calculates the bond from the full saved payout, including any Flux fraction.
+    pub fn paid_dispute_bond_lamports(&self, minimum: u64) -> Option<u64> {
+        self.raw.dispute_bond_with_award(minimum, self.flux_award())
+    }
+
     pub fn lifecycle(&self) -> Option<&BundleEscrowLifecycleV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
@@ -227,6 +232,11 @@ impl Deref for BundleEscrowV2Ref<'_> {
 }
 
 impl<'a> BundleEscrowV2Mut<'a> {
+    /// Calculates the bond from the full saved payout, including any Flux fraction.
+    pub fn paid_dispute_bond_lamports(&self, minimum: u64) -> Option<u64> {
+        self.raw.dispute_bond_with_award(minimum, self.flux_award())
+    }
+
     pub fn lifecycle(&self) -> Option<&BundleEscrowLifecycleV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
@@ -415,14 +425,30 @@ impl RawBundleEscrowV2Data {
         self._reserved1[..2].copy_from_slice(&bps.to_le_bytes());
     }
 
-    /// Use the saved provisional payout. One basis point is one ten-thousandth.
+    /// Calculates the bond from the whole lamports in the raw account prefix.
+    /// Use the full escrow view for a payout that includes a Flux fraction.
     pub fn paid_dispute_bond_lamports(&self, minimum: u64) -> Option<u64> {
+        self.dispute_bond_with_award(minimum, None)
+    }
+
+    fn dispute_bond_with_award(
+        &self,
+        minimum: u64,
+        award: Option<&FluxEscrowAward>,
+    ) -> Option<u64> {
         let bps = self.paid_dispute_bond_bps();
         if bps > 10_000 {
             return None;
         }
-        let amount = (u128::from(self.winner_payout_lamports) * u128::from(bps)).div_ceil(10_000);
-        Some(minimum.max(amount as u64))
+        let fraction = match award.map(|award| (award.has_flux_pricing, award.micro_lamports)) {
+            None | Some((0, 0)) => 0,
+            Some((1, micro)) if micro < MICRO_LAMPORTS_PER_LAMPORT => micro,
+            _ => return None,
+        };
+        let scale = u128::from(MICRO_LAMPORTS_PER_LAMPORT);
+        let payout = u128::from(self.winner_payout_lamports) * scale + u128::from(fraction);
+        let bond = (payout * u128::from(bps)).div_ceil(10_000 * scale);
+        Some(minimum.max(u64::try_from(bond).ok()?))
     }
 
     pub const PAYLOAD_LEN: usize = std::mem::size_of::<RawBundleEscrowV2Data>();
