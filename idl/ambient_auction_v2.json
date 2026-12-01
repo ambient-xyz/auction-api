@@ -125,9 +125,6 @@
             "type": "u8"
           },
           {
-            "attrs": [
-              "padding"
-            ],
             "name": "reserved1",
             "type": {
               "array": [
@@ -164,13 +161,53 @@
             "type": "u64"
           },
           {
+            "name": "smallCreditMint",
+            "type": "publicKey"
+          },
+          {
+            "name": "smallCreditEnabled",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reservedSmallCreditEnabled",
+            "type": {
+              "array": [
+                "u8",
+                31
+              ]
+            }
+          },
+          {
+            "name": "smallCreditSlashAuthority",
+            "type": "publicKey"
+          },
+          {
+            "name": "smallCreditSlashSequence",
+            "type": "u64"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reservedSmallCreditSlashSequence",
+            "type": {
+              "array": [
+                "u8",
+                24
+              ]
+            }
+          },
+          {
             "name": "reservedWords",
             "type": {
               "array": [
                 {
                   "defined": "ReservedWordV2"
                 },
-                7
+                3
               ]
             }
           },
@@ -602,6 +639,21 @@
       "code": 78,
       "msg": "Verification dispute window is not open",
       "name": "VerificationDisputeWindowClosed"
+    },
+    {
+      "code": 79,
+      "msg": "Verifier selection is pending",
+      "name": "VerifierSelectionPending"
+    },
+    {
+      "code": 80,
+      "msg": "Verifier selection account list is invalid",
+      "name": "InvalidVerifierSelectionAccounts"
+    },
+    {
+      "code": 81,
+      "msg": "Insufficient eligible verifiers",
+      "name": "InsufficientEligibleVerifiers"
     }
   ],
   "instructions": [
@@ -640,7 +692,10 @@
         "type": "u8",
         "value": 12
       },
-      "name": "OpenBundleEscrowV2"
+      "name": "OpenBundleEscrowV2",
+      "docs": [
+        "Historical encoding. The current program rejects instruction 12."
+      ]
     },
     {
       "accounts": [
@@ -663,6 +718,18 @@
           "isMut": true,
           "isSigner": false,
           "name": "winnerVoteAccount"
+        },
+        {
+          "isMut": false,
+          "isOptional": true,
+          "isSigner": false,
+          "name": "auctionVerifiers"
+        },
+        {
+          "isMut": false,
+          "isOptional": true,
+          "isSigner": false,
+          "name": "slotHashes"
         }
       ],
       "args": [
@@ -677,7 +744,10 @@
         "type": "u8",
         "value": 13
       },
-      "name": "CommitAuctionSettlementV2"
+      "name": "CommitAuctionSettlementV2",
+      "docs": [
+        "For Small V3 settlement, append the read-only verifier history and slot hashes together."
+      ]
     },
     {
       "accounts": [
@@ -701,6 +771,12 @@
           "isOptional": true,
           "isSigner": false,
           "name": "bundleVerifierPage"
+        },
+        {
+          "isMut": false,
+          "isOptional": true,
+          "isSigner": false,
+          "name": "bundleVerificationDispute"
         }
       ],
       "args": [
@@ -715,7 +791,10 @@
         "type": "u8",
         "value": 14
       },
-      "name": "PostBundleResultV2"
+      "name": "PostBundleResultV2",
+      "docs": [
+        "Small jobs use the PostBundleResultV3Args layout under the same instruction number. For authorized replacement evidence, append the page and then the read-only dispute account."
+      ]
     },
     {
       "accounts": [
@@ -762,7 +841,10 @@
         "type": "u8",
         "value": 15
       },
-      "name": "FinalizeBundleVerificationV2"
+      "name": "FinalizeBundleVerificationV2",
+      "docs": [
+        "Append the page and dispute accounts for this settlement. See idl/V2_INTERFACE.md for their order and the optional Flux payout encoding."
+      ]
     },
     {
       "accounts": [
@@ -832,7 +914,10 @@
         "type": "u8",
         "value": 17
       },
-      "name": "ClaimVerifierLstakeV2"
+      "name": "ClaimVerifierLstakeV2",
+      "docs": [
+        "Append the writable verifier pages in ascending page order."
+      ]
     },
     {
       "accounts": [
@@ -857,7 +942,10 @@
         "type": "u8",
         "value": 18
       },
-      "name": "ExpireBundleEscrowV2"
+      "name": "ExpireBundleEscrowV2",
+      "docs": [
+        "Append dispute and refund accounts for disputed expiry. See idl/V2_INTERFACE.md."
+      ]
     },
     {
       "accounts": [
@@ -889,7 +977,10 @@
         "type": "u8",
         "value": 19
       },
-      "name": "InitConfigPolicyV2"
+      "name": "InitConfigPolicyV2",
+      "docs": [
+        "Only builds with dev-config-policy-init accept instruction 19. The alternate Small layout is InitConfigPolicySmallV3Args."
+      ]
     },
     {
       "accounts": [
@@ -916,7 +1007,10 @@
         "type": "u8",
         "value": 20
       },
-      "name": "SetConfigPolicyV2"
+      "name": "SetConfigPolicyV2",
+      "docs": [
+        "SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number."
+      ]
     },
     {
       "accounts": [
@@ -926,7 +1020,7 @@
           "name": "payer"
         },
         {
-          "isMut": false,
+          "isMut": true,
           "isSigner": false,
           "name": "bundleEscrow"
         },
@@ -986,6 +1080,12 @@
           "isMut": false,
           "isSigner": false,
           "name": "systemProgram"
+        },
+        {
+          "isMut": false,
+          "isOptional": true,
+          "isSigner": false,
+          "name": "auctionVerifiers"
         }
       ],
       "args": [
@@ -1000,7 +1100,10 @@
         "type": "u8",
         "value": 22
       },
-      "name": "DisputeBundleVerificationV2"
+      "name": "DisputeBundleVerificationV2",
+      "docs": [
+        "Append the read-only verifier history account for a paid verdict dispute."
+      ]
     },
     {
       "accounts": [
@@ -1010,10 +1113,26 @@
           "name": "bundleEscrow"
         },
         {
+          "isMut": false,
+          "isSigner": false,
+          "name": "auctionVerifiers"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "slotHashes"
+        },
+        {
           "isMut": true,
           "isOptional": true,
           "isSigner": false,
-          "name": "bundleVerificationDispute"
+          "name": "selectionAccount"
+        },
+        {
+          "isMut": true,
+          "isOptional": true,
+          "isSigner": false,
+          "name": "bondRefundRecipient"
         }
       ],
       "args": [],
@@ -1021,13 +1140,30 @@
         "type": "u8",
         "value": 23
       },
-      "name": "SelectBundleVerifiersV2"
+      "name": "SelectBundleVerifiersV2",
+      "docs": [
+        "The writable selection account is the requester refund recipient for initial selection or the dispute account for replacement. A paid replacement can append the bond refund recipient."
+      ]
     }
   ],
   "metadata": {
     "address": "Auction111111111111111111111111111111111111",
     "origin": "shank",
     "dynamicAccounts": "See idl/V2_INTERFACE.md",
+    "accountHeaders": {
+      "bundleEscrowV2": [
+        8,
+        2
+      ],
+      "bundleVerifierPageV2": [
+        9,
+        2
+      ],
+      "bundleVerificationDisputeV2": [
+        10,
+        1
+      ]
+    },
     "pdas": [
       {
         "name": "configPolicyV2",
@@ -1207,6 +1343,29 @@
       }
     },
     {
+      "name": "PostBundleResultV3Args",
+      "type": {
+        "fields": [
+          {
+            "name": "post",
+            "type": {
+              "defined": "PostBundleResultV2Args"
+            }
+          },
+          {
+            "name": "inputTokens",
+            "type": {
+              "array": [
+                "u64",
+                6
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "FinalizeBundleVerificationV2Args",
       "type": {
         "fields": [
@@ -1236,9 +1395,6 @@
             "type": "u8"
           },
           {
-            "attrs": [
-              "padding"
-            ],
             "name": "reserved",
             "type": {
               "array": [
@@ -1355,9 +1511,6 @@
             "type": "u8"
           },
           {
-            "attrs": [
-              "padding"
-            ],
             "name": "reserved0",
             "type": {
               "array": [
@@ -1392,6 +1545,135 @@
           },
           {
             "name": "paidVerificationDisputeBondLamports",
+            "type": "u64"
+          },
+          {
+            "name": "authority",
+            "type": "publicKey"
+          },
+          {
+            "name": "tierConfig",
+            "type": {
+              "defined": "RequestTierConfigV2"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "InitConfigPolicySmallV3Args",
+      "type": {
+        "fields": [
+          {
+            "name": "configPolicyLamports",
+            "type": "u64"
+          },
+          {
+            "name": "initialAdminAuthority",
+            "type": "publicKey"
+          },
+          {
+            "name": "serviceAuthority",
+            "type": "publicKey"
+          },
+          {
+            "name": "policyFlags",
+            "type": "u64"
+          },
+          {
+            "name": "minimumBundleAuctionPairs",
+            "type": "u64"
+          },
+          {
+            "name": "maxAuctionCreditsPerUpdate",
+            "type": "u64"
+          },
+          {
+            "name": "v2VerifiersPerAuction",
+            "type": "u8"
+          },
+          {
+            "name": "v2VerifierQuorum",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                6
+              ]
+            }
+          },
+          {
+            "name": "tierConfigs",
+            "type": {
+              "array": [
+                {
+                  "defined": "RequestTierConfigV2"
+                },
+                5
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "SetConfigPolicySmallV3Args",
+      "type": {
+        "fields": [
+          {
+            "name": "patchKind",
+            "type": "u8"
+          },
+          {
+            "name": "authorityKind",
+            "type": "u8"
+          },
+          {
+            "name": "authorityIndex",
+            "type": "u8"
+          },
+          {
+            "name": "v2VerifiersPerAuction",
+            "type": "u8"
+          },
+          {
+            "name": "v2VerifierQuorum",
+            "type": "u8"
+          },
+          {
+            "name": "smallCreditEnabled",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          },
+          {
+            "name": "tier",
+            "type": "u64"
+          },
+          {
+            "name": "policyFlags",
+            "type": "u64"
+          },
+          {
+            "name": "maxAuctionCreditsPerUpdate",
             "type": "u64"
           },
           {
@@ -1752,9 +2034,6 @@
             "type": "u8"
           },
           {
-            "attrs": [
-              "padding"
-            ],
             "name": "reserved1",
             "type": {
               "array": [
@@ -2113,6 +2392,11 @@
       "name": "BUNDLE_ESCROW_V2_STATUS_DISPUTED",
       "type": "u64",
       "value": "8"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_INSUFFICIENT_ELIGIBLE_VERIFIERS",
+      "type": "u64",
+      "value": "9"
     }
   ]
 }

@@ -16,6 +16,7 @@ import {
   constantValueNode,
   createFromRoot,
   fixedSizeTypeNode,
+  instructionArgumentNode,
   numberTypeNode,
   numberValueNode,
   pdaLinkNode,
@@ -36,34 +37,30 @@ const outIndex = args.indexOf('--out-dir');
 const outputRoot = outIndex === -1 ? root : resolve(args[outIndex + 1]);
 const temporary = mkdtempSync(join(tmpdir(), 'ambient-auction-v2-idl-'));
 const rawPath = join(temporary, 'shank.json');
-const globalRawPath = join(temporary, 'shank-global-config.json');
-
-const extract = (features, path) => {
-  const generated = spawnSync(
-    'cargo',
-    [
-      'run',
-      '--quiet',
-      '--locked',
-      '--features',
-      features,
-      '--example',
-      'generate_v2_idl',
-      '--',
-      path,
-    ],
-    { cwd: root, encoding: 'utf8', stdio: ['ignore', 'inherit', 'inherit'] },
-  );
-  if (generated.status !== 0) process.exit(generated.status ?? 1);
-};
-extract('idl', rawPath);
-extract('idl,global-config', globalRawPath);
-if (readFileSync(rawPath, 'utf8') !== readFileSync(globalRawPath, 'utf8')) {
-  throw new Error('default and global-config builds expose different V2 interfaces');
-}
+const generated = spawnSync(
+  'cargo', ['run', '--quiet', '--locked', '--features', 'idl', '--example', 'generate_v2_idl', '--', rawPath],
+  { cwd: root, stdio: 'inherit' },
+);
+if (generated.status !== 0) process.exit(generated.status ?? 1);
 
 const shank = JSON.parse(readFileSync(rawPath, 'utf8'));
 shank.name = 'ambient_auction_v2';
+
+const instructionDocs = {
+  OpenBundleEscrowV2: 'Historical encoding. The current program rejects instruction 12.',
+  CommitAuctionSettlementV2: 'For Small V3 settlement, append the read-only verifier history and slot hashes together.',
+  PostBundleResultV2: 'Small jobs use the PostBundleResultV3Args layout under the same instruction number. For authorized replacement evidence, append the page and then the read-only dispute account.',
+  FinalizeBundleVerificationV2: 'Append the page and dispute accounts for this settlement. See idl/V2_INTERFACE.md for their order and the optional Flux payout encoding.',
+  ClaimVerifierLstakeV2: 'Append the writable verifier pages in ascending page order.',
+  ExpireBundleEscrowV2: 'Append dispute and refund accounts for disputed expiry. See idl/V2_INTERFACE.md.',
+  InitConfigPolicyV2: 'Only builds with dev-config-policy-init accept instruction 19. The alternate Small layout is InitConfigPolicySmallV3Args.',
+  SetConfigPolicyV2: 'SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number.',
+  DisputeBundleVerificationV2: 'Append the read-only verifier history account for a paid verdict dispute.',
+  SelectBundleVerifiersV2: 'The writable selection account is the requester refund recipient for initial selection or the dispute account for replacement. A paid replacement can append the bond refund recipient.',
+};
+for (const instruction of shank.instructions) {
+  if (instructionDocs[instruction.name]) instruction.docs = [instructionDocs[instruction.name]];
+}
 
 const constants = [
   ['PROGRAM_ID', 'publicKey', 'Auction111111111111111111111111111111111111'],
@@ -96,6 +93,7 @@ const constants = [
   ['BUNDLE_ESCROW_V2_STATUS_PROVISIONAL_VERIFIED', 'u64', 6],
   ['BUNDLE_ESCROW_V2_STATUS_PROVISIONAL_REJECTED', 'u64', 7],
   ['BUNDLE_ESCROW_V2_STATUS_DISPUTED', 'u64', 8],
+  ['BUNDLE_ESCROW_V2_STATUS_INSUFFICIENT_ELIGIBLE_VERIFIERS', 'u64', 9],
 ];
 
 shank.constants = constants.map(([name, type, value]) => ({
@@ -103,9 +101,15 @@ shank.constants = constants.map(([name, type, value]) => ({
   type,
   value: type === 'string' || type === 'publicKey' ? JSON.stringify(value) : String(value),
 }));
+const accountHeaders = {
+  bundleEscrowV2: [8, 2],
+  bundleVerifierPageV2: [9, 2],
+  bundleVerificationDisputeV2: [10, 1],
+};
 shank.metadata = {
   ...shank.metadata,
   dynamicAccounts: 'See idl/V2_INTERFACE.md',
+  accountHeaders,
   pdas: [
     ['configPolicyV2', ['global_config', 'policy_v2']],
     ['bundleEscrowV2', ['bundle_escrow_v2', 'payer', 'bundle_hash', 'bundle_version_le']],
@@ -165,32 +169,39 @@ const accountPdas = {
   bundleVerificationDisputeV2: 'bundleVerificationDisputeV2',
   configPolicyV2: 'configPolicyV2',
 };
-const accountDiscriminators = { bundleEscrowV2: 8, bundleVerifierPageV2: 9, bundleVerificationDisputeV2: 10 };
 const accounts = source.program.accounts.map((account) => accountNode({
   ...account,
   pda: pdaLinkNode(accountPdas[account.name]),
-  discriminators: accountDiscriminators[account.name] === undefined
-    ? undefined
-    : [constantDiscriminatorNode(constantValueNode(numberTypeNode('u8'), numberValueNode(accountDiscriminators[account.name])))],
+  discriminators: accountHeaders[account.name]?.map((byte, offset) =>
+    constantDiscriminatorNode(constantValueNode(numberTypeNode('u8'), numberValueNode(byte)), offset)),
 }));
 
 const pdaSeeds = (...entries) => entries.map(([name, value]) => pdaSeedValueNode(name, value));
 const instructionsWithOmittedOptionals = new Set([
+  'commitAuctionSettlementV2',
   'selectBundleVerifiersV2',
   'postBundleResultV2',
+  'disputeBundleVerificationV2',
 ]);
+// The Small payload nests the existing post arguments. Keep the ordinary client builder flat.
+const postArgs = source.program.definedTypes.find((type) => type.name === 'postBundleResultV2Args');
 const instructions = source.program.instructions.map((instruction) => ({
   ...instruction,
+  arguments: instruction.arguments.flatMap((argument) => argument.type.kind === 'definedTypeLinkNode'
+    && argument.type.name === postArgs.name
+    ? postArgs.type.fields.map((field) => instructionArgumentNode(field))
+    : [argument]),
   optionalAccountStrategy: instructionsWithOmittedOptionals.has(instruction.name)
     ? 'omitted'
     : instruction.optionalAccountStrategy,
-  docs: instruction.docs ?? (
-    ['finalizeBundleVerificationV2', 'claimVerifierLstakeV2', 'expireBundleEscrowV2'].includes(instruction.name)
-      ? ['This instruction has context-dependent trailing accounts documented in idl/V2_INTERFACE.md.']
-      : undefined
-  ),
   accounts: instruction.accounts.map((account) => {
     let defaultValue = account.defaultValue;
+    if (instruction.name === 'selectBundleVerifiersV2' && account.name === 'auctionVerifiers') {
+      defaultValue = publicKeyValueNode('FhVPJKzKCFcx4miARcLoLc84jPLGxL6e7FaLv2QCFbzh');
+    }
+    if (instruction.name === 'selectBundleVerifiersV2' && account.name === 'slotHashes') {
+      defaultValue = publicKeyValueNode('SysvarS1otHashes111111111111111111111111111');
+    }
     if (account.name === 'configPolicy') defaultValue = pdaValueNode('configPolicyV2');
     if (instruction.name === 'openBundleEscrowV2' && account.name === 'bundleEscrow') {
       defaultValue = pdaValueNode('bundleEscrowV2', pdaSeeds(
@@ -220,7 +231,7 @@ const codama = {
   program: {
     ...source.program,
     name: 'ambientAuctionV2',
-    docs: ['Portable production V2 interface. Dynamic account tails are documented in idl/V2_INTERFACE.md.'],
+    docs: ['Auction instruction numbers 12 through 23. See idl/V2_INTERFACE.md for program support and additional accounts.'],
     accounts,
     instructions,
     pdas,

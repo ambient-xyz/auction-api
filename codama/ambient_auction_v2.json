@@ -62,6 +62,22 @@
                 "number": 8
               }
             }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 2
+              }
+            }
           }
         ]
       },
@@ -121,6 +137,22 @@
                 "number": 9
               }
             }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 2
+              }
+            }
           }
         ]
       },
@@ -167,6 +199,22 @@
               "value": {
                 "kind": "numberValueNode",
                 "number": 10
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
               }
             }
           }
@@ -325,6 +373,60 @@
             },
             {
               "kind": "structFieldTypeNode",
+              "name": "smallCreditMint",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "smallCreditEnabled",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reservedSmallCreditEnabled",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 31,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "smallCreditSlashAuthority",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "smallCreditSlashSequence",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reservedSmallCreditSlashSequence",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 24,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
               "name": "reservedWords",
               "type": {
                 "kind": "arrayTypeNode",
@@ -334,7 +436,7 @@
                 },
                 "count": {
                   "kind": "fixedCountNode",
-                  "value": 7
+                  "value": 3
                 }
               }
             },
@@ -381,6 +483,9 @@
       {
         "kind": "instructionNode",
         "name": "openBundleEscrowV2",
+        "docs": [
+          "Historical encoding. The current program rejects instruction 12."
+        ],
         "optionalAccountStrategy": "programId",
         "accounts": [
           {
@@ -568,7 +673,10 @@
       {
         "kind": "instructionNode",
         "name": "commitAuctionSettlementV2",
-        "optionalAccountStrategy": "programId",
+        "docs": [
+          "For Small V3 settlement, append the read-only verifier history and slot hashes together."
+        ],
+        "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
@@ -604,6 +712,20 @@
             "isWritable": true,
             "isSigner": false,
             "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "auctionVerifiers",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "slotHashes",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
           }
         ],
         "arguments": [
@@ -660,6 +782,9 @@
       {
         "kind": "instructionNode",
         "name": "postBundleResultV2",
+        "docs": [
+          "Small jobs use the PostBundleResultV3Args layout under the same instruction number. For authorized replacement evidence, append the page and then the read-only dispute account."
+        ],
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
@@ -697,6 +822,13 @@
             "kind": "instructionAccountNode",
             "name": "bundleVerifierPage",
             "isWritable": true,
+            "isSigner": false,
+            "isOptional": true
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerificationDispute",
+            "isWritable": false,
             "isSigner": false,
             "isOptional": true
           }
@@ -792,6 +924,9 @@
       {
         "kind": "instructionNode",
         "name": "finalizeBundleVerificationV2",
+        "docs": [
+          "Append the page and dispute accounts for this settlement. See idl/V2_INTERFACE.md for their order and the optional Flux payout encoding."
+        ],
         "optionalAccountStrategy": "programId",
         "accounts": [
           {
@@ -928,9 +1063,6 @@
             "name": "discriminator",
             "offset": 0
           }
-        ],
-        "docs": [
-          "This instruction has context-dependent trailing accounts documented in idl/V2_INTERFACE.md."
         ]
       },
       {
@@ -1008,6 +1140,9 @@
       {
         "kind": "instructionNode",
         "name": "claimVerifierLstakeV2",
+        "docs": [
+          "Append the writable verifier pages in ascending page order."
+        ],
         "optionalAccountStrategy": "programId",
         "accounts": [
           {
@@ -1075,14 +1210,14 @@
             "name": "discriminator",
             "offset": 0
           }
-        ],
-        "docs": [
-          "This instruction has context-dependent trailing accounts documented in idl/V2_INTERFACE.md."
         ]
       },
       {
         "kind": "instructionNode",
         "name": "expireBundleEscrowV2",
+        "docs": [
+          "Append dispute and refund accounts for disputed expiry. See idl/V2_INTERFACE.md."
+        ],
         "optionalAccountStrategy": "programId",
         "accounts": [
           {
@@ -1136,14 +1271,14 @@
             "name": "discriminator",
             "offset": 0
           }
-        ],
-        "docs": [
-          "This instruction has context-dependent trailing accounts documented in idl/V2_INTERFACE.md."
         ]
       },
       {
         "kind": "instructionNode",
         "name": "initConfigPolicyV2",
+        "docs": [
+          "Only builds with dev-config-policy-init accept instruction 19. The alternate Small layout is InitConfigPolicySmallV3Args."
+        ],
         "optionalAccountStrategy": "programId",
         "accounts": [
           {
@@ -1340,6 +1475,9 @@
       {
         "kind": "instructionNode",
         "name": "setConfigPolicyV2",
+        "docs": [
+          "SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number."
+        ],
         "optionalAccountStrategy": "programId",
         "accounts": [
           {
@@ -1543,7 +1681,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "bundleEscrow",
-            "isWritable": false,
+            "isWritable": true,
             "isSigner": false,
             "isOptional": false
           },
@@ -1648,7 +1786,10 @@
       {
         "kind": "instructionNode",
         "name": "disputeBundleVerificationV2",
-        "optionalAccountStrategy": "programId",
+        "docs": [
+          "Append the read-only verifier history account for a paid verdict dispute."
+        ],
+        "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
@@ -1720,6 +1861,13 @@
               "publicKey": "11111111111111111111111111111111",
               "identifier": "splSystem"
             }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "auctionVerifiers",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
           }
         ],
         "arguments": [
@@ -1769,6 +1917,9 @@
       {
         "kind": "instructionNode",
         "name": "selectBundleVerifiersV2",
+        "docs": [
+          "The writable selection account is the requester refund recipient for initial selection or the dispute account for replacement. A paid replacement can append the bond refund recipient."
+        ],
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
@@ -1780,7 +1931,36 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "bundleVerificationDispute",
+            "name": "auctionVerifiers",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "FhVPJKzKCFcx4miARcLoLc84jPLGxL6e7FaLv2QCFbzh"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "slotHashes",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "SysvarS1otHashes111111111111111111111111111"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "selectionAccount",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bondRefundRecipient",
             "isWritable": true,
             "isSigner": false,
             "isOptional": true
@@ -1812,6 +1992,331 @@
       }
     ],
     "definedTypes": [
+      {
+        "kind": "definedTypeNode",
+        "name": "postBundleResultV2Args",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "resultHash",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "postedOutputTokens",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pageIndex",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u16",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pageEntryCount",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u16",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 4,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pageEntries",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "name": "bundleVerifierPageV2Entry"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "postBundleResultV3Args",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "post",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "postBundleResultV2Args"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "inputTokens",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "numberTypeNode",
+                  "format": "u64",
+                  "endian": "le"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "initConfigPolicySmallV3Args",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "configPolicyLamports",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "initialAdminAuthority",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "serviceAuthority",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "policyFlags",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "minimumBundleAuctionPairs",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "maxAuctionCreditsPerUpdate",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "v2VerifiersPerAuction",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "v2VerifierQuorum",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved0",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 6,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "tierConfigs",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "name": "requestTierConfigV2"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 5
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "setConfigPolicySmallV3Args",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "patchKind",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "authorityKind",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "authorityIndex",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "v2VerifiersPerAuction",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "v2VerifierQuorum",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "smallCreditEnabled",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved0",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 2,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "tier",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "policyFlags",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "maxAuctionCreditsPerUpdate",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "authority",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "tierConfig",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "requestTierConfigV2"
+              }
+            }
+          ]
+        }
+      },
       {
         "kind": "definedTypeNode",
         "name": "requestTierConfigV2",
@@ -3386,6 +3891,33 @@
         "docs": [
           "VerificationDisputeWindowClosed: Verification dispute window is not open"
         ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "verifierSelectionPending",
+        "code": 79,
+        "message": "Verifier selection is pending",
+        "docs": [
+          "VerifierSelectionPending: Verifier selection is pending"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "invalidVerifierSelectionAccounts",
+        "code": 80,
+        "message": "Verifier selection account list is invalid",
+        "docs": [
+          "InvalidVerifierSelectionAccounts: Verifier selection account list is invalid"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "insufficientEligibleVerifiers",
+        "code": 81,
+        "message": "Insufficient eligible verifiers",
+        "docs": [
+          "InsufficientEligibleVerifiers: Insufficient eligible verifiers"
+        ]
       }
     ],
     "constants": [
@@ -3770,10 +4302,23 @@
           "kind": "numberValueNode",
           "number": 8
         }
+      },
+      {
+        "kind": "constantNode",
+        "name": "bundleEscrowV2StatusInsufficientEligibleVerifiers",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u64",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 9
+        }
       }
     ],
     "docs": [
-      "Portable production V2 interface. Dynamic account tails are documented in idl/V2_INTERFACE.md."
+      "Auction instruction numbers 12 through 23. See idl/V2_INTERFACE.md for program support and additional accounts."
     ],
     "pdas": [
       {

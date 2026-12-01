@@ -1,4 +1,4 @@
-//! Shank extraction surface for the production V2 wire interface.
+//! Shank definitions for auction instruction numbers 12 through 23.
 //!
 //! These types describe the existing POD ABI; the program does not use them at
 //! runtime. Keep them behind the `idl` feature and verify every mirror against
@@ -23,12 +23,15 @@ pub enum AuctionV2Instruction {
     #[account(1, name = "bundle_escrow", mut)]
     #[account(2, name = "config_policy", mut)]
     #[account(3, name = "winner_vote_account", mut)]
+    #[account(4, name = "auction_verifiers", optional)]
+    #[account(5, name = "slot_hashes", optional)]
     CommitAuctionSettlementV2(CommitAuctionSettlementV2Args) = 13,
 
     #[account(0, name = "authority", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
     #[account(2, name = "config_policy", mut)]
     #[account(3, name = "bundle_verifier_page", mut, optional)]
+    #[account(4, name = "bundle_verification_dispute", optional)]
     PostBundleResultV2(PostBundleResultV2Args) = 14,
 
     /// Page and dispute accounts follow this fixed prefix. See `idl/V2_INTERFACE.md`.
@@ -71,7 +74,7 @@ pub enum AuctionV2Instruction {
     SetConfigPolicyV2(SetConfigPolicyV2Args) = 20,
 
     #[account(0, name = "payer", mut, sig)]
-    #[account(1, name = "bundle_escrow")]
+    #[account(1, name = "bundle_escrow", mut)]
     #[account(2, name = "bundle_verifier_page", mut)]
     #[account(3, name = "system_program")]
     InitBundleVerifierPageV2(InitBundleVerifierPageV2Args) = 21,
@@ -82,10 +85,14 @@ pub enum AuctionV2Instruction {
     #[account(3, name = "bond_refund_recipient", mut)]
     #[account(4, name = "config_policy", mut)]
     #[account(5, name = "system_program")]
+    #[account(6, name = "auction_verifiers", optional)]
     DisputeBundleVerificationV2(DisputeBundleVerificationV2Args) = 22,
 
     #[account(0, name = "bundle_escrow", mut)]
-    #[account(1, name = "bundle_verification_dispute", mut, optional)]
+    #[account(1, name = "auction_verifiers")]
+    #[account(2, name = "slot_hashes")]
+    #[account(3, name = "selection_account", mut, optional)]
+    #[account(4, name = "bond_refund_recipient", mut, optional)]
     SelectBundleVerifiersV2 = 23,
 }
 
@@ -124,6 +131,14 @@ pub struct PostBundleResultV2Args {
     pub page_entries: [BundleVerifierPageV2Entry; 6],
 }
 
+/// Alternate tag 14 payload for Small jobs.
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct PostBundleResultV3Args {
+    pub post: PostBundleResultV2Args,
+    pub input_tokens: [u64; 6],
+}
+
 #[derive(borsh::BorshSerialize, ShankType)]
 #[repr(C)]
 pub struct FinalizeBundleVerificationV2Args {
@@ -133,7 +148,7 @@ pub struct FinalizeBundleVerificationV2Args {
     /// `0 = Unset`, `1 = Verified`, `2 = Rejected`.
     pub verdict: u8,
     pub quorum_verifier_bitmap: u8,
-    #[padding]
+    /// Zero for an ordinary payout. The Flux encoding uses a mode byte and a u32 remainder.
     pub reserved: [u8; 6],
 }
 
@@ -165,7 +180,7 @@ pub struct SetConfigPolicyV2Args {
     pub authority_index: u8,
     pub v2_verifiers_per_auction: u8,
     pub v2_verifier_quorum: u8,
-    #[padding]
+    /// The last two bytes can encode the paid dispute bond rate in basis points.
     pub reserved0: [u8; 3],
     pub tier: u64,
     pub policy_flags: u64,
@@ -174,6 +189,42 @@ pub struct SetConfigPolicyV2Args {
     pub dispute_verification_window_slots: u64,
     pub paid_verification_dispute_window_slots: u64,
     pub paid_verification_dispute_bond_lamports: u64,
+    pub authority: Pubkey,
+    pub tier_config: RequestTierConfigV2,
+}
+
+/// Alternate tag 19 payload for Small policy initialization.
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct InitConfigPolicySmallV3Args {
+    pub config_policy_lamports: u64,
+    pub initial_admin_authority: Pubkey,
+    pub service_authority: Pubkey,
+    pub policy_flags: u64,
+    pub minimum_bundle_auction_pairs: u64,
+    pub max_auction_credits_per_update: u64,
+    pub v2_verifiers_per_auction: u8,
+    pub v2_verifier_quorum: u8,
+    #[padding]
+    pub reserved0: [u8; 6],
+    pub tier_configs: [RequestTierConfigV2; 5],
+}
+
+/// Alternate tag 20 payload for Small policy changes.
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct SetConfigPolicySmallV3Args {
+    pub patch_kind: u8,
+    pub authority_kind: u8,
+    pub authority_index: u8,
+    pub v2_verifiers_per_auction: u8,
+    pub v2_verifier_quorum: u8,
+    pub small_credit_enabled: u8,
+    #[padding]
+    pub reserved0: [u8; 2],
+    pub tier: u64,
+    pub policy_flags: u64,
+    pub max_auction_credits_per_update: u64,
     pub authority: Pubkey,
     pub tier_config: RequestTierConfigV2,
 }
@@ -270,7 +321,7 @@ pub struct RawBundleEscrowV2Data {
     pub verifier_reward_claimed_bitmap: u8,
     pub quorum_verifier_bitmap: u8,
     pub verifier_page_count: u8,
-    #[padding]
+    /// The first two bytes encode the paid dispute bond rate in basis points.
     pub reserved1: [u8; 4],
     pub verifier_reward_remaining: [u64; 3],
 }
@@ -363,14 +414,22 @@ pub struct ConfigPolicyV2 {
     pub service_authorities: [Pubkey; 16],
     pub v2_verifiers_per_auction: u8,
     pub v2_verifier_quorum: u8,
-    #[padding]
+    /// The first two bytes encode the paid dispute bond rate in basis points.
     pub reserved1: [u8; 6],
     pub tier_configs: [RequestTierConfigV2; 5],
     pub missed_verification_dispute_window_slots: u64,
     pub dispute_verification_window_slots: u64,
     pub paid_verification_dispute_window_slots: u64,
     pub paid_verification_dispute_bond_lamports: u64,
-    pub reserved_words: [ReservedWordV2; 7],
+    pub small_credit_mint: Pubkey,
+    pub small_credit_enabled: u8,
+    #[padding]
+    pub reserved_small_credit_enabled: [u8; 31],
+    pub small_credit_slash_authority: Pubkey,
+    pub small_credit_slash_sequence: u64,
+    #[padding]
+    pub reserved_small_credit_slash_sequence: [u8; 24],
+    pub reserved_words: [ReservedWordV2; 3],
     pub v2_account_layout_version: u8,
     #[padding]
     pub reserved2: [u8; 7],

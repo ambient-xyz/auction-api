@@ -6,6 +6,8 @@ pub mod error;
 pub mod idl;
 pub mod instruction;
 mod macros;
+#[cfg(feature = "parser")]
+pub mod parser;
 pub mod state;
 
 pub use crate::constant::*;

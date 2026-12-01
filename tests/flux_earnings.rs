@@ -1,0 +1,143 @@
+use ambient_auction_api::*;
+use bytemuck::Zeroable;
+
+#[test]
+fn native_units_carry_without_losing_a_fraction() {
+    let balance = MinerFluxBalance::new()
+        .credit(999_999_999, 999_999)
+        .unwrap();
+    let next = balance.credit(0, 1).unwrap();
+    assert_eq!((next.amb, next.lamports, next.micro_lamports), (1, 0, 0));
+    assert_eq!(next.whole_lamports(), Some(1_000_000_000));
+    assert_eq!(balance.backing_lamports(), next.backing_lamports());
+
+    let mut sum = MinerFluxBalance::new();
+    for _ in 0..1_000 {
+        sum = sum.credit(22, 48_000).unwrap();
+    }
+    assert_eq!(sum.whole_lamports(), Some(22_048));
+    assert_eq!(sum.micro_lamports, 0);
+    assert_eq!(
+        MinerFluxBalance::from_bytes(bytemuck::bytes_of(&sum)),
+        Some(&sum)
+    );
+    let max = MinerFluxBalance::new().credit(u64::MAX, 0).unwrap();
+    assert_eq!(max.backing_lamports(), Some(u64::MAX));
+    assert_eq!(max.credit(0, 1).unwrap().backing_lamports(), None);
+    assert!(sum.credit(0, 1_000_000).is_none());
+}
+
+#[test]
+fn paid_dispute_bond_includes_the_saved_flux_fraction() {
+    let flux_size = BundleEscrowV2::LEN_V4;
+    for (size, whole, micro, bps, expected) in [
+        (flux_size, 1_900, 0, 100, Some(19)),
+        (flux_size, 1_900, 48_000, 100, Some(20)),
+        (flux_size, 1_900, 48_000, 0, Some(19)),
+        (flux_size, 50, 10_000, 7_500, Some(38)),
+        (BundleEscrowV2::LEN_V4_ORIGINAL, 1_901, 0, 100, Some(20)),
+        (flux_size, u64::MAX, 1, 10_000, None),
+    ] {
+        let mut bytes = vec![0; size];
+        let mut payout = BundleEscrowV2 {
+            winner_payout_lamports: whole,
+            ..Default::default()
+        };
+        payout.set_paid_dispute_bond_bps(bps);
+        assert!(payout.write_bytes_with_layout(&mut bytes, AccountLayoutVersion::V4));
+        let mut escrow = BundleEscrowV2::from_bytes_mut(&mut bytes).unwrap();
+        if let Some(award) = escrow.flux_award_mut() {
+            award.has_flux_pricing = 1;
+            award.lamports = 22; // The rest of the whole payout comes from ordinary jobs.
+            award.micro_lamports = micro;
+        }
+        assert_eq!(escrow.paid_dispute_bond_lamports(19), expected);
+        let escrow = BundleEscrowV2::from_bytes(&bytes).unwrap();
+        assert_eq!(escrow.paid_dispute_bond_lamports(19), expected);
+    }
+}
+
+#[test]
+fn exact_awards_bind_the_marked_rows_and_remainders() {
+    let entries = [BundleJobPricingV4::default(); 2];
+    let ordinary = BundlePricingCommitmentV4Message::new([1; 32], &entries).unwrap();
+    let whole = BundleFluxPricingCommitmentMessage::new([1; 32], &entries, 1, &[0, 0]).unwrap();
+    let exact = BundleFluxPricingCommitmentMessage::new([1; 32], &entries, 1, &[1, 0]).unwrap();
+    assert_ne!(ordinary.domain, exact.pricing.domain);
+    assert_ne!(whole.as_bytes(), exact.as_bytes());
+    assert!(BundleFluxPricingCommitmentMessage::new([1; 32], &entries, 4, &[0, 0]).is_none());
+    assert!(BundleFluxPricingCommitmentMessage::new([1; 32], &entries, 1, &[0, 1]).is_none());
+    assert!(
+        BundleFluxPricingCommitmentMessage::new([1; 32], &entries, 1, &[1_000_000, 0]).is_none()
+    );
+}
+
+#[test]
+fn old_v4_accounts_remain_readable_and_new_extensions_round_trip() {
+    for size in [BundleEscrowV2::LEN_V4_ORIGINAL, BundleEscrowV2::LEN_V4] {
+        let mut bytes = vec![0; size];
+        assert!(
+            BundleEscrowV2::default().write_bytes_with_layout(&mut bytes, AccountLayoutVersion::V4)
+        );
+        let mut escrow = BundleEscrowV2::from_bytes_mut(&mut bytes).unwrap();
+        assert!(escrow.pricing().is_some());
+        if let Some(award) = escrow.flux_award_mut() {
+            award.has_flux_pricing = 1;
+            award.micro_lamports = 48_000;
+        }
+        assert_eq!(
+            BundleEscrowV2::from_bytes(&bytes)
+                .unwrap()
+                .flux_award()
+                .map(|a| a.micro_lamports),
+            (size == BundleEscrowV2::LEN_V4).then_some(48_000)
+        );
+    }
+    for size in [
+        BundleVerifierPageV2::LEN_V4_ORIGINAL,
+        BundleVerifierPageV2::LEN_V4,
+    ] {
+        let mut bytes = vec![0; size];
+        assert!(BundleVerifierPageV2::default()
+            .write_bytes_with_layout(&mut bytes, AccountLayoutVersion::V4));
+        let mut page = BundleVerifierPageV2::from_bytes_mut(&mut bytes).unwrap();
+        assert!(page.pricing().is_some());
+        if let Some(flux) = page.flux_pricing_mut() {
+            flux.job_bitmap = 2;
+            flux.micro_lamports[1] = 7;
+            assert!(flux.is_valid(2));
+            assert!(!flux.is_valid(1));
+        }
+        assert_eq!(
+            BundleVerifierPageV2::from_bytes(&bytes)
+                .unwrap()
+                .flux_pricing()
+                .map(|p| p.micro_lamports[1]),
+            (size == BundleVerifierPageV2::LEN_V4).then_some(7)
+        );
+    }
+}
+
+#[test]
+fn zero_and_nonzero_flux_remainders_have_distinct_signed_messages() {
+    let msg = FinalizeBundleVerificationV2Message::new(
+        [1; 32],
+        7,
+        [2; 32],
+        [3; 32],
+        [4; 32],
+        [5; 32],
+        VerificationVerdictV2::Verified,
+        512,
+        22,
+        9_007_199_254_740_993,
+    );
+    assert_ne!(msg.to_bytes(), msg.with_flux_remainder(0).to_bytes());
+    let bytes = msg.with_flux_remainder(48_000).to_bytes();
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(hex, include_str!("fixtures/finalize-flux.hex").trim());
+    let args = FinalizeBundleVerificationV2Args::zeroed();
+    assert_eq!(args.flux_remainder(), Some(None));
+    assert_eq!(args.with_flux_remainder(0).flux_remainder(), Some(Some(0)));
+    assert_eq!(args.with_flux_remainder(1_000_000).flux_remainder(), None);
+}

@@ -3,7 +3,7 @@ use std::io::{self, Read as _};
 
 use ambient_auction_api::{
     instruction::SubmitJobOutputArgs, Auction, Bid, BundleEscrowV2, JobRequest,
-    JobVerificationState, RequestBundle, VerificationState,
+    JobVerificationState, MinerFluxBalance, RequestBundle, VerificationState,
 };
 use base64::Engine as _;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -92,15 +92,27 @@ encryption node public key: {encryption_node_publickey:?}"
 
 fn display_bundle_escrow_v2(buffer: Vec<u8>) -> Result<(), String> {
     eprintln!(
-        "Expected len: {} (V1) or {} (V2)",
+        "Expected len: {} (V1), {} (V2), or {} (V4)",
         BundleEscrowV2::LEN_V1,
-        BundleEscrowV2::LEN_V2
+        BundleEscrowV2::LEN_V2,
+        BundleEscrowV2::LEN_V4
     );
-    let data = BundleEscrowV2::read(&buffer).ok_or_else(|| {
+    let data = BundleEscrowV2::from_bytes(&buffer).ok_or_else(|| {
         "To decode BundleEscrowV2 from account bytes. Is it the right versioned account type?"
             .to_string()
     })?;
-    println!("{}", serde_json::to_string_pretty(&data).unwrap());
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "layout_version": data.header().version,
+            "state": data.as_raw(),
+            "policy": data.reserved_v2(),
+            "pages": data.lifecycle(),
+            "pricing": data.pricing(),
+            "flux_award": data.flux_award(),
+        }))
+        .unwrap()
+    );
     Ok(())
 }
 
@@ -140,6 +152,7 @@ enum Commands {
     Bid,
     Bundle,
     BundleEscrowV2,
+    MinerFluxBalance,
 }
 
 fn parse_string(buf: Vec<u8>) -> Result<String, String> {
@@ -188,5 +201,18 @@ fn main() -> Result<(), String> {
         Commands::Bid => display_generic::<Bid>(buffer),
         Commands::Bundle => display_generic::<RequestBundle>(buffer),
         Commands::BundleEscrowV2 => display_bundle_escrow_v2(buffer),
+        Commands::MinerFluxBalance => {
+            let balance =
+                MinerFluxBalance::from_bytes(&buffer).ok_or("Invalid miner Flux balance")?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "amb": balance.amb,
+                    "lamports": balance.lamports,
+                    "micro_lamports": balance.micro_lamports,
+                })
+            );
+            Ok(())
+        }
     }
 }

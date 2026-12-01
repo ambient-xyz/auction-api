@@ -5,8 +5,8 @@ use ambient_auction_api::{
     state::{
         AccountHeaderV1, BundleEscrowV2ReservedData, BundleVerificationDisputeV2Kind,
         BundleVerifierPageV2Entry, ConfigPolicyV2, ConfigPolicyV2Flag, ConfigPolicyV2Flags, Pubkey,
-        RawBundleEscrowV2Data,
-        RawBundleVerificationDisputeV2Data, RawBundleVerifierPageV2Data, RequestTierConfigV2,
+        RawBundleEscrowV2Data, RawBundleVerificationDisputeV2Data, RawBundleVerifierPageV2Data,
+        RequestTierConfigV2,
     },
     AuctionInstruction, CommitAuctionSettlementV2Args, DisputeBundleVerificationV2Args,
     FinalizeBundleVerificationV2Args, InitBundleVerifierPageV2Args, InitConfigPolicyV2Args,
@@ -14,6 +14,7 @@ use ambient_auction_api::{
     VerificationVerdictV2,
 };
 use borsh::BorshSerialize;
+use bytemuck::Zeroable;
 use memoffset::offset_of;
 use serde_json::{json, Value};
 use std::mem::size_of;
@@ -68,9 +69,12 @@ fn field_offset(idl: &Value, type_name: &str, field_name: &str) -> usize {
     let fields = definition(idl, type_name)["type"]["fields"]
         .as_array()
         .unwrap();
-    fields
+    let index = fields
         .iter()
-        .take_while(|field| field["name"] != field_name)
+        .position(|field| field["name"] == field_name)
+        .unwrap_or_else(|| panic!("missing field {type_name}.{field_name}"));
+    fields[..index]
+        .iter()
         .map(|field| type_size(idl, &field["type"]))
         .sum()
 }
@@ -154,8 +158,8 @@ fn generated_instruction_interface_matches_v2_abi() {
     let idl = shank();
     let expected = [
         ("OpenBundleEscrowV2", 12, 4),
-        ("CommitAuctionSettlementV2", 13, 4),
-        ("PostBundleResultV2", 14, 4),
+        ("CommitAuctionSettlementV2", 13, 6),
+        ("PostBundleResultV2", 14, 5),
         ("FinalizeBundleVerificationV2", 15, 6),
         ("ClaimWinnerLstakeV2", 16, 5),
         ("ClaimVerifierLstakeV2", 17, 5),
@@ -163,8 +167,8 @@ fn generated_instruction_interface_matches_v2_abi() {
         ("InitConfigPolicyV2", 19, 3),
         ("SetConfigPolicyV2", 20, 2),
         ("InitBundleVerifierPageV2", 21, 4),
-        ("DisputeBundleVerificationV2", 22, 6),
-        ("SelectBundleVerifiersV2", 23, 2),
+        ("DisputeBundleVerificationV2", 22, 7),
+        ("SelectBundleVerifiersV2", 23, 5),
     ];
     let instructions = idl["instructions"].as_array().unwrap();
     assert_eq!(instructions.len(), expected.len());
@@ -183,12 +187,24 @@ fn generated_instruction_interface_matches_v2_abi() {
         );
     }
 
-    let post_page = &instructions[2]["accounts"][3];
-    assert_eq!(post_page["isMut"], true);
-    assert_eq!(post_page["isOptional"], true);
-    let select_dispute = &instructions[11]["accounts"][1];
-    assert_eq!(select_dispute["isMut"], true);
-    assert_eq!(select_dispute["isOptional"], true);
+    for (tag, index, name, writable, optional) in [
+        (13, 4, "auctionVerifiers", false, true),
+        (13, 5, "slotHashes", false, true),
+        (14, 3, "bundleVerifierPage", true, true),
+        (14, 4, "bundleVerificationDispute", false, true),
+        (21, 1, "bundleEscrow", true, false),
+        (22, 6, "auctionVerifiers", false, true),
+        (23, 1, "auctionVerifiers", false, false),
+        (23, 2, "slotHashes", false, false),
+        (23, 3, "selectionAccount", true, true),
+        (23, 4, "bondRefundRecipient", true, true),
+    ] {
+        let account = &instructions[tag - 12]["accounts"][index];
+        assert_eq!(account["name"], name);
+        assert_eq!(account["isMut"], writable);
+        assert_eq!(account["isSigner"], false);
+        assert_eq!(account["isOptional"].as_bool().unwrap_or(false), optional);
+    }
     assert_eq!(
         instructions[3]["accounts"][4],
         json!({
@@ -200,37 +216,24 @@ fn generated_instruction_interface_matches_v2_abi() {
 #[test]
 fn codama_omitted_optional_strategy_for_trailing_optional_accounts() {
     let codama: Value = serde_json::from_str(CODAMA_IDL).unwrap();
-    let instructions = codama["program"]["instructions"]
-        .as_array()
-        .unwrap();
+    let instructions = codama["program"]["instructions"].as_array().unwrap();
     let by_name: std::collections::HashMap<&str, &Value> = instructions
         .iter()
         .map(|ix| (ix["name"].as_str().unwrap(), ix))
         .collect();
 
-    let select = by_name["selectBundleVerifiersV2"];
-    assert_eq!(select["optionalAccountStrategy"], "omitted");
-    assert_eq!(select["accounts"].as_array().unwrap()[1]["isOptional"], true);
-
-    let post = by_name["postBundleResultV2"];
-    assert_eq!(post["optionalAccountStrategy"], "omitted");
-    assert_eq!(post["accounts"].as_array().unwrap()[3]["isOptional"], true);
-
-    for (name, expected) in [
-        ("openBundleEscrowV2", "programId"),
-        ("commitAuctionSettlementV2", "programId"),
-        ("finalizeBundleVerificationV2", "programId"),
-        ("claimWinnerLstakeV2", "programId"),
-        ("claimVerifierLstakeV2", "programId"),
-        ("expireBundleEscrowV2", "programId"),
-        ("initConfigPolicyV2", "programId"),
-        ("setConfigPolicyV2", "programId"),
-        ("initBundleVerifierPageV2", "programId"),
-        ("disputeBundleVerificationV2", "programId"),
-    ] {
+    for (name, instruction) in by_name {
+        let omitted = matches!(
+            name,
+            "commitAuctionSettlementV2"
+                | "postBundleResultV2"
+                | "disputeBundleVerificationV2"
+                | "selectBundleVerifiersV2"
+        );
         assert_eq!(
-            by_name[name]["optionalAccountStrategy"], expected,
-            "unexpected optionalAccountStrategy for {name}"
+            instruction["optionalAccountStrategy"],
+            if omitted { "omitted" } else { "programId" },
+            "{name}"
         );
     }
 }
@@ -273,22 +276,29 @@ fn idl_argument_encodings_match_pod_edge_cases() {
             clearing_price_per_output_token: u64::MAX,
         },
     );
+    let post = PostBundleResultV2Args {
+        result_hash: [0x55; 32],
+        posted_output_tokens: u64::MAX,
+        page_index: u16::MAX,
+        page_entry_count: 6,
+        _reserved: [0; 4],
+        page_entries: std::array::from_fn(|index| actual_entry(index as u8)),
+    };
+    let described_post = schema::PostBundleResultV2Args {
+        result_hash: [0x55; 32],
+        posted_output_tokens: u64::MAX,
+        page_index: u16::MAX,
+        page_entry_count: 6,
+        reserved: [0; 4],
+        page_entries: std::array::from_fn(|index| described_entry(index as u8)),
+    };
+    assert_encoding(&post, &described_post);
+    let input_tokens = [0, 1, 2, 3, 4, u64::MAX];
     assert_encoding(
-        &PostBundleResultV2Args {
-            result_hash: [0x55; 32],
-            posted_output_tokens: u64::MAX,
-            page_index: u16::MAX,
-            page_entry_count: 6,
-            _reserved: [0; 4],
-            page_entries: std::array::from_fn(|index| actual_entry(index as u8)),
-        },
-        &schema::PostBundleResultV2Args {
-            result_hash: [0x55; 32],
-            posted_output_tokens: u64::MAX,
-            page_index: u16::MAX,
-            page_entry_count: 6,
-            reserved: [0; 4],
-            page_entries: std::array::from_fn(|index| described_entry(index as u8)),
+        &ambient_auction_api::PostBundleResultV3Args { post, input_tokens },
+        &schema::PostBundleResultV3Args {
+            post: described_post,
+            input_tokens,
         },
     );
     assert_encoding(
@@ -299,14 +309,15 @@ fn idl_argument_encodings_match_pod_edge_cases() {
             verdict: VerificationVerdictV2::Rejected,
             quorum_verifier_bitmap: 0b101,
             _reserved: [0; 6],
-        },
+        }
+        .with_flux_remainder(123_456),
         &schema::FinalizeBundleVerificationV2Args {
             verification_hash: [0x66; 32],
             accepted_output_tokens: u64::MAX,
             winner_payout_lamports: 1 << 63,
             verdict: 2,
             quorum_verifier_bitmap: 0b101,
-            reserved: [0; 6],
+            reserved: [1, 64, 226, 1, 0, 0],
         },
     );
 
@@ -346,7 +357,7 @@ fn idl_argument_encodings_match_pod_edge_cases() {
         },
     );
 
-    let set = SetConfigPolicyV2Args {
+    let mut set = SetConfigPolicyV2Args {
         patch_kind: ambient_auction_api::ConfigPolicyV2PatchKind::TIER_CONFIG,
         authority_kind: ambient_auction_api::ConfigPolicyV2AuthorityKind::SERVICE,
         authority_index: u8::MAX,
@@ -363,6 +374,7 @@ fn idl_argument_encodings_match_pod_edge_cases() {
         authority: Pubkey::from([0x99; 32]),
         tier_config: actual_tier(100),
     };
+    set.set_paid_dispute_bond_bps(250);
     assert_encoding(
         &set,
         &schema::SetConfigPolicyV2Args {
@@ -371,7 +383,7 @@ fn idl_argument_encodings_match_pod_edge_cases() {
             authority_index: set.authority_index,
             v2_verifiers_per_auction: set.v2_verifiers_per_auction,
             v2_verifier_quorum: set.v2_verifier_quorum,
-            reserved0: [0; 3],
+            reserved0: [0, 250, 0],
             tier: set.tier,
             policy_flags: set.policy_flags.bits(),
             max_auction_credits_per_update: set.max_auction_credits_per_update,
@@ -381,6 +393,64 @@ fn idl_argument_encodings_match_pod_edge_cases() {
             paid_verification_dispute_bond_lamports: set.paid_verification_dispute_bond_lamports,
             authority: set.authority.inner(),
             tier_config: described_tier(100),
+        },
+    );
+    let small_init = ambient_auction_api::InitConfigPolicySmallV3Args {
+        config_policy_lamports: 31,
+        initial_admin_authority: Pubkey::from([32; 32]),
+        service_authority: Pubkey::from([33; 32]),
+        policy_flags: flags,
+        minimum_bundle_auction_pairs: 2,
+        max_auction_credits_per_update: 34,
+        v2_verifiers_per_auction: 3,
+        v2_verifier_quorum: 2,
+        tier_configs: std::array::from_fn(|i| actual_tier(40 + i as u64)),
+        ..Zeroable::zeroed()
+    };
+    assert_encoding(
+        &small_init,
+        &schema::InitConfigPolicySmallV3Args {
+            config_policy_lamports: 31,
+            initial_admin_authority: [32; 32],
+            service_authority: [33; 32],
+            policy_flags: flags.bits(),
+            minimum_bundle_auction_pairs: 2,
+            max_auction_credits_per_update: 34,
+            v2_verifiers_per_auction: 3,
+            v2_verifier_quorum: 2,
+            reserved0: [0; 6],
+            tier_configs: std::array::from_fn(|i| described_tier(40 + i as u64)),
+        },
+    );
+    let small_set = ambient_auction_api::SetConfigPolicySmallV3Args {
+        patch_kind: set.patch_kind,
+        authority_kind: set.authority_kind,
+        authority_index: 1,
+        v2_verifiers_per_auction: 3,
+        v2_verifier_quorum: 2,
+        small_credit_enabled: 1,
+        tier: 3,
+        policy_flags: flags,
+        max_auction_credits_per_update: 34,
+        authority: set.authority,
+        tier_config: actual_tier(50),
+        ..Zeroable::zeroed()
+    };
+    assert_encoding(
+        &small_set,
+        &schema::SetConfigPolicySmallV3Args {
+            patch_kind: set.patch_kind.0,
+            authority_kind: set.authority_kind.0,
+            authority_index: 1,
+            v2_verifiers_per_auction: 3,
+            v2_verifier_quorum: 2,
+            small_credit_enabled: 1,
+            reserved0: [0; 2],
+            tier: 3,
+            policy_flags: flags.bits(),
+            max_auction_credits_per_update: 34,
+            authority: set.authority.inner(),
+            tier_config: described_tier(50),
         },
     );
     assert_encoding(
@@ -422,6 +492,26 @@ fn generated_account_sizes_and_offsets_match_pod_layouts() {
             )
         })
         .collect::<std::collections::HashMap<_, _>>();
+
+    for (name, bytes) in [
+        ("bundleEscrowV2", [8, 2]),
+        ("bundleVerifierPageV2", [9, 2]),
+        ("bundleVerificationDisputeV2", [10, 1]),
+    ] {
+        assert_eq!(idl["metadata"]["accountHeaders"][name], json!(bytes));
+        let account = codama["program"]["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|account| account["name"] == name)
+            .unwrap();
+        let discriminators = account["discriminators"].as_array().unwrap();
+        assert_eq!(discriminators.len(), bytes.len());
+        for (offset, byte) in bytes.into_iter().enumerate() {
+            assert_eq!(discriminators[offset]["offset"], offset);
+            assert_eq!(discriminators[offset]["constant"]["value"]["number"], byte);
+        }
+    }
 
     assert_eq!(
         account_sizes["bundleEscrowV2"] as usize,
@@ -520,6 +610,26 @@ fn generated_account_sizes_and_offsets_match_pod_layouts() {
             replacement_deadline_slot
         )
     );
+    for (name, offset) in [
+        (
+            "smallCreditMint",
+            offset_of!(ConfigPolicyV2, small_credit_mint),
+        ),
+        (
+            "smallCreditEnabled",
+            offset_of!(ConfigPolicyV2, small_credit_enabled),
+        ),
+        (
+            "smallCreditSlashAuthority",
+            offset_of!(ConfigPolicyV2, small_credit_slash_authority),
+        ),
+        (
+            "smallCreditSlashSequence",
+            offset_of!(ConfigPolicyV2, small_credit_slash_sequence),
+        ),
+    ] {
+        assert_eq!(field_offset(&idl, "ConfigPolicyV2", name), offset);
+    }
     assert_eq!(
         field_offset(&idl, "ConfigPolicyV2", "tierConfigs"),
         offset_of!(ConfigPolicyV2, tier_configs)
