@@ -5,7 +5,9 @@
   "scripts": {
     "idl": "node tools/idl/generate.mjs",
     "idl:check": "node tools/idl/generate.mjs --check",
-    "idl:renderers": "node tools/idl/renderer-smoke.mjs"
+    "idl:renderers": "node tools/idl/renderer-smoke.mjs",
+    "idl:python": "python3 tools/idl/miner_python.py",
+    "idl:test-python": "python3 tools/idl/test_miner_python.py"
   },
   "devDependencies": {
     "@types/node": "26.4.1",
