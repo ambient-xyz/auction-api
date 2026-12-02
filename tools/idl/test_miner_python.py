@@ -35,9 +35,8 @@ def rust_fixtures(work, client, fixtures):
     shutil.copytree(HERE / "miner-fixtures", crate)
     (crate / "api").symlink_to(API, target_is_directory=True)
     (crate / "client").symlink_to(client, target_is_directory=True)
-    # The API and reference locks can use different versions of the same crate.
-    target = Path(os.environ.get("CARGO_TARGET_DIR", API / "target")).resolve() / "miner-fixtures"
-    env = {**os.environ, "CARGO_TARGET_DIR": str(target)}
+    # A previous build can describe a different checkout behind the same symlinks.
+    env = {**os.environ, "CARGO_TARGET_DIR": str(work / "target")}
     metadata = subprocess.check_output(
         ["cargo", "metadata", "--locked", "--format-version", "1"], cwd=crate, env=env
     )
