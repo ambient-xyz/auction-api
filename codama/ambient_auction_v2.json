@@ -78,6 +78,346 @@
                 "number": 2
               }
             }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 568
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleEscrowV1",
+        "size": 504,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleEscrowV2Data"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleEscrowV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 8
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 504
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleEscrowV3",
+        "size": 536,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleEscrowV2Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "small",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleEscrowV3SmallData"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleEscrowV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 8
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 3
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 536
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleEscrowV4Original",
+        "size": 656,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleEscrowV2Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleEscrowV2ReservedData"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "lifecycle",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleEscrowLifecycleV4Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricing",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleEscrowPricingV4Data"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleEscrowV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 8
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 4
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 656
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleEscrowV4",
+        "size": 672,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleEscrowV2Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleEscrowV2ReservedData"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "lifecycle",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleEscrowLifecycleV4Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricing",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleEscrowPricingV4Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "fluxAward",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "fluxEscrowAward"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleEscrowV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 8
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 4
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 672
           }
         ]
       },
@@ -153,6 +493,330 @@
                 "number": 2
               }
             }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 880
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleVerifierPageV1",
+        "size": 816,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleVerifierPageV2Data"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleVerifierPageV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 9
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 816
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleVerifierPageV3",
+        "size": 864,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleVerifierPageV2Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "small",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleVerifierPageV3SmallData"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleVerifierPageV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 9
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 3
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 864
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleVerifierPageV4Original",
+        "size": 1200,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleVerifierPageV2Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "lifecycle",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleVerifierPageLifecycleV4Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricing",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleVerifierPagePricingV4Data"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleVerifierPageV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 9
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 4
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 1200
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleVerifierPageV4",
+        "size": 1232,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleVerifierPageV2Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "lifecycle",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleVerifierPageLifecycleV4Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricing",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleVerifierPagePricingV4Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "fluxPricing",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "fluxPagePricing"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleVerifierPageV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 9
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 4
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 1232
           }
         ]
       },
@@ -217,6 +881,269 @@
                 "number": 1
               }
             }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 192
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "bundleVerificationDisputeV4",
+        "size": 328,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "data",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "rawBundleVerificationDisputeV2Data"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "evidence",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleDisputeEvidenceV4Data"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "bundleVerificationDisputeV2"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 10
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 4
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 328
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "minerFluxBalance",
+        "size": 24,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "amb",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "lamports",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "microLamports",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "minerFluxBalance"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 13
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 2,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 3,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 4,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 5,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 6,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 7,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 24
           }
         ]
       },
@@ -476,7 +1403,13 @@
         "pda": {
           "kind": "pdaLinkNode",
           "name": "configPolicyV2"
-        }
+        },
+        "discriminators": [
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 1568
+          }
+        ]
       }
     ],
     "instructions": [
@@ -1089,7 +2022,11 @@
             "name": "voteProgram",
             "isWritable": false,
             "isSigner": false,
-            "isOptional": false
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "Vote111111111111111111111111111111111111111"
+            }
           },
           {
             "kind": "instructionAccountNode",
@@ -1164,7 +2101,11 @@
             "name": "voteProgram",
             "isWritable": false,
             "isSigner": false,
-            "isOptional": false
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "Vote111111111111111111111111111111111111111"
+            }
           },
           {
             "kind": "instructionAccountNode",
@@ -1209,6 +2150,18 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          }
+        ],
+        "remainingAccounts": [
+          {
+            "kind": "instructionRemainingAccountsNode",
+            "isOptional": true,
+            "isSigner": false,
+            "isWritable": true,
+            "value": {
+              "kind": "argumentValueNode",
+              "name": "bundleVerifierPages"
+            }
           }
         ]
       },
@@ -1989,6 +2942,1507 @@
             "offset": 0
           }
         ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "slashSmallCredits",
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "slashAuthority",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "mint",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "tokenAccount",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "tokenProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 25
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "amount",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "sequence",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "openBundleEscrowV4",
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "payer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "payerValueNode"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "bundleEscrowV2"
+              },
+              "seeds": [
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "payer",
+                  "value": {
+                    "kind": "accountValueNode",
+                    "name": "payer"
+                  }
+                },
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleHash",
+                  "value": {
+                    "kind": "argumentValueNode",
+                    "name": "bundleHash"
+                  }
+                },
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleVersion",
+                  "value": {
+                    "kind": "argumentValueNode",
+                    "name": "bundleVersion"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "systemProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "11111111111111111111111111111111",
+              "identifier": "splSystem"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 26
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bundleVersion",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u32",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved0",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 4,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "rewardTier",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bundleHash",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "coordinator",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "requesterRefundRecipient",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "totalInputTokens",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "maxOutputTokens",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "escrowLamports",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "expectedPageCount",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved1",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 7,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "closeBundleVerifierPageV4",
+        "docs": [
+          "Use the canonical page when disputed is zero and the dispute page when it is one. The writable funder receives the page rent."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "funder",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerifierPage",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 27
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "pageIndex",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u16",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "disputed",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 5,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "authorizeBundleDisputeEvidenceV4",
+        "docs": [
+          "The instructions sysvar supplies the verifier signatures over the replacement evidence."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "submitter",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerificationDispute",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "bundleVerificationDisputeV2"
+              },
+              "seeds": [
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleEscrow",
+                  "value": {
+                    "kind": "accountValueNode",
+                    "name": "bundleEscrow"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "instructionsSysvar",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "Sysvar1nstructions1111111111111111111111111"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 28
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "verificationHash",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "pageHashes",
+            "type": {
+              "kind": "arrayTypeNode",
+              "item": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              },
+              "count": {
+                "kind": "fixedCountNode",
+                "value": 3
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "quorumVerifierBitmap",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 7,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "claimSmallCreditsV4",
+        "docs": [
+          "The token account is the winning node’s Token-2022 associated token account for Small credits."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "mint",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "tokenAccount",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "tokenProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 29
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "openPricedBundleEscrowV4",
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "payer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "payerValueNode"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "bundleEscrowV2"
+              },
+              "seeds": [
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "payer",
+                  "value": {
+                    "kind": "accountValueNode",
+                    "name": "payer"
+                  }
+                },
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleHash",
+                  "value": {
+                    "kind": "argumentValueNode",
+                    "name": "bundleHash"
+                  }
+                },
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleVersion",
+                  "value": {
+                    "kind": "argumentValueNode",
+                    "name": "bundleVersion"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "systemProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "11111111111111111111111111111111",
+              "identifier": "splSystem"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 30
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bundleVersion",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u32",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved0",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 4,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "rewardTier",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bundleHash",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "coordinator",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "requesterRefundRecipient",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "totalInputTokens",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "maxOutputTokens",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "escrowLamports",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "expectedPageCount",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved1",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 7,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "pricingCommitment",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "postBundlePricing",
+        "docs": [
+          "For pages with fixed Flux awards, use PostFluxBundlePricingArgs under the same instruction number."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "coordinator",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerifierPage",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "bundleVerifierPageV2"
+              },
+              "seeds": [
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleEscrow",
+                  "value": {
+                    "kind": "accountValueNode",
+                    "name": "bundleEscrow"
+                  }
+                },
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "pageIndex",
+                  "value": {
+                    "kind": "argumentValueNode",
+                    "name": "pageIndex"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 31
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "pageIndex",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u16",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "pricingEntryCount",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 5,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "pricingEntries",
+            "type": {
+              "kind": "arrayTypeNode",
+              "item": {
+                "kind": "definedTypeLinkNode",
+                "name": "bundleJobPricingV4"
+              },
+              "count": {
+                "kind": "fixedCountNode",
+                "value": 6
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "sealBundlePricing",
+        "docs": [
+          "Append one to three read-only verifier pages in ascending page order. The count must equal the escrow’s expected page count."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "coordinator",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 32
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 8,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ],
+        "remainingAccounts": [
+          {
+            "kind": "instructionRemainingAccountsNode",
+            "isOptional": false,
+            "isSigner": false,
+            "isWritable": false,
+            "value": {
+              "kind": "argumentValueNode",
+              "name": "bundleVerifierPages"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "commitAuctionSettlementV3",
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "coordinator",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "winnerVoteAccount",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 33
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "auctionHash",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "winnerNodePubkey",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "openSmallBundleEscrowV4",
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "payer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "payerValueNode"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "bundleEscrowV2"
+              },
+              "seeds": [
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "payer",
+                  "value": {
+                    "kind": "accountValueNode",
+                    "name": "payer"
+                  }
+                },
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleHash",
+                  "value": {
+                    "kind": "argumentValueNode",
+                    "name": "bundleHash"
+                  }
+                },
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "bundleVersion",
+                  "value": {
+                    "kind": "argumentValueNode",
+                    "name": "bundleVersion"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "systemProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "11111111111111111111111111111111",
+              "identifier": "splSystem"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 34
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bundleVersion",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u32",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved0",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 4,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "bundleHash",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "coordinator",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "requesterRefundRecipient",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "totalInputTokens",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "maxOutputTokens",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "expectedPageCount",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved1",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 7,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "winnerNodePubkey",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "commitSmallAuctionSettlementV4",
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "coordinator",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 35
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "auctionHash",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "claimFluxEarnings",
+        "docs": [
+          "Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "payer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "payerValueNode"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "minerBalance",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "accountLink": {
+              "kind": "accountLinkNode",
+              "name": "minerFluxBalance"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "requesterRefundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "systemProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "11111111111111111111111111111111",
+              "identifier": "splSystem"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 41
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "withdrawFluxEarnings",
+        "docs": [
+          "The miner signs to withdraw whole lamports from its balance. Any fraction stays in the balance."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "miner",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "minerBalance",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "minerFluxBalance"
+              },
+              "seeds": [
+                {
+                  "kind": "pdaSeedValueNode",
+                  "name": "miner",
+                  "value": {
+                    "kind": "accountValueNode",
+                    "name": "miner"
+                  }
+                }
+              ]
+            },
+            "accountLink": {
+              "kind": "accountLinkNode",
+              "name": "minerFluxBalance"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 42
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
       }
     ],
     "definedTypes": [
@@ -2312,6 +4766,163 @@
               "type": {
                 "kind": "definedTypeLinkNode",
                 "name": "requestTierConfigV2"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "bundleJobPricingV4",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "jobId",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "maxOutputTokens",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricePerOutputToken",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "fluxPagePricing",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "jobBitmap",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 7,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "microLamports",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "numberTypeNode",
+                  "format": "u32",
+                  "endian": "le"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "postBundlePricingArgs",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pageIndex",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u16",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricingEntryCount",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 5,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricingEntries",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "name": "bundleJobPricingV4"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "postFluxBundlePricingArgs",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricing",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "postBundlePricingArgs"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "flux",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "fluxPagePricing"
               }
             }
           ]
@@ -2990,6 +5601,181 @@
       },
       {
         "kind": "definedTypeNode",
+        "name": "bundleEscrowV3SmallData",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "mint",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "bundleEscrowLifecycleV4Data",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "expectedPageCount",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "allocatedPageBitmap",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 6,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "smallCreditMint",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "smallCreditAmount",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "bundleEscrowPricingV4Data",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricingPostedPageBitmap",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricingSealed",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved0",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 6,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricingCommitment",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "fluxEscrowAward",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "lamports",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "microLamports",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "hasFluxPricing",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "claimed",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 2,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
         "name": "rawBundleVerifierPageV2Data",
         "type": {
           "kind": "structTypeNode",
@@ -3038,6 +5824,116 @@
                 "item": {
                   "kind": "definedTypeLinkNode",
                   "name": "bundleVerifierPageV2Entry"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "bundleVerifierPageV3SmallData",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "inputTokens",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "numberTypeNode",
+                  "format": "u64",
+                  "endian": "le"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "bundleVerifierPageLifecycleV4Data",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "inputTokens",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "numberTypeNode",
+                  "format": "u64",
+                  "endian": "le"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 6
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "funder",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "settlementDeadlineSlot",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "bundleVerifierPagePricingV4Data",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricingEntryCount",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved0",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 7,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pricingEntries",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "name": "bundleJobPricingV4"
                 },
                 "count": {
                   "kind": "fixedCountNode",
@@ -3154,6 +6050,64 @@
               "name": "bondRefundRecipient",
               "type": {
                 "kind": "publicKeyTypeNode"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "bundleDisputeEvidenceV4Data",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "verificationHash",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "pageHashes",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "fixedSizeTypeNode",
+                  "size": 32,
+                  "type": {
+                    "kind": "bytesTypeNode"
+                  }
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 3
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "authorized",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 7,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
               }
             }
           ]
@@ -3934,78 +6888,6 @@
       },
       {
         "kind": "constantNode",
-        "name": "configSeed",
-        "type": {
-          "kind": "stringTypeNode",
-          "encoding": "utf8"
-        },
-        "value": {
-          "kind": "stringValueNode",
-          "string": "global_config"
-        }
-      },
-      {
-        "kind": "constantNode",
-        "name": "configPolicyV2Seed",
-        "type": {
-          "kind": "stringTypeNode",
-          "encoding": "utf8"
-        },
-        "value": {
-          "kind": "stringValueNode",
-          "string": "policy_v2"
-        }
-      },
-      {
-        "kind": "constantNode",
-        "name": "bundleEscrowV2Seed",
-        "type": {
-          "kind": "stringTypeNode",
-          "encoding": "utf8"
-        },
-        "value": {
-          "kind": "stringValueNode",
-          "string": "bundle_escrow_v2"
-        }
-      },
-      {
-        "kind": "constantNode",
-        "name": "bundleVerifierPageV2Seed",
-        "type": {
-          "kind": "stringTypeNode",
-          "encoding": "utf8"
-        },
-        "value": {
-          "kind": "stringValueNode",
-          "string": "bundle_verifier_page_v2"
-        }
-      },
-      {
-        "kind": "constantNode",
-        "name": "bundleDisputeVerifierPageV2Seed",
-        "type": {
-          "kind": "stringTypeNode",
-          "encoding": "utf8"
-        },
-        "value": {
-          "kind": "stringValueNode",
-          "string": "bundle_dispute_verifier_page_v2"
-        }
-      },
-      {
-        "kind": "constantNode",
-        "name": "bundleVerificationDisputeV2Seed",
-        "type": {
-          "kind": "stringTypeNode",
-          "encoding": "utf8"
-        },
-        "value": {
-          "kind": "stringValueNode",
-          "string": "bundle_verification_dispute_v2"
-        }
-      },
-      {
-        "kind": "constantNode",
         "name": "maxVerifiersPerAuction",
         "type": {
           "kind": "numberTypeNode",
@@ -4084,6 +6966,19 @@
       },
       {
         "kind": "constantNode",
+        "name": "minerFluxBalanceAccountSize",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u64",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 24
+        }
+      },
+      {
+        "kind": "constantNode",
         "name": "accountLayoutVersionV1",
         "type": {
           "kind": "numberTypeNode",
@@ -4106,6 +7001,142 @@
         "value": {
           "kind": "numberValueNode",
           "number": 2
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "accountLayoutVersionV3",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u8",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 3
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "accountLayoutVersionV4",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u8",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 4
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "configSeed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "global_config"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "configPolicyV2Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "policy_v2"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "bundleEscrowV2Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "bundle_escrow_v2"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "bundleVerifierPageV2Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "bundle_verifier_page_v2"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "bundleDisputeVerifierPageV2Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "bundle_dispute_verifier_page_v2"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "bundleVerificationDisputeV2Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "bundle_verification_dispute_v2"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "minerFluxBalanceSeed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "miner_flux_balance"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "lamportsPerAmb",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u64",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 1000000000
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "microLamportsPerLamport",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u32",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 1000000
         }
       },
       {
@@ -4318,7 +7349,7 @@
       }
     ],
     "docs": [
-      "Auction instruction numbers 12 through 23. See idl/V2_INTERFACE.md for program support and additional accounts."
+      "Auction program instructions and account layouts. See idl/V2_INTERFACE.md for program support and conditional accounts."
     ],
     "pdas": [
       {
@@ -4477,6 +7508,30 @@
           {
             "kind": "variablePdaSeedNode",
             "name": "bundleEscrow",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "pdaNode",
+        "name": "minerFluxBalance",
+        "seeds": [
+          {
+            "kind": "constantPdaSeedNode",
+            "type": {
+              "kind": "stringTypeNode",
+              "encoding": "utf8"
+            },
+            "value": {
+              "kind": "stringValueNode",
+              "string": "miner_flux_balance"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "miner",
             "type": {
               "kind": "publicKeyTypeNode"
             }

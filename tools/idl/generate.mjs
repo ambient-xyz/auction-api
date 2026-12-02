@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { renderReference } from './reference.mjs';
 import { rootNodeFromAnchor } from '@codama/nodes-from-anchor';
 import {
   accountLinkNode,
@@ -17,6 +18,7 @@ import {
   createFromRoot,
   fixedSizeTypeNode,
   instructionArgumentNode,
+  instructionRemainingAccountsNode,
   numberTypeNode,
   numberValueNode,
   pdaLinkNode,
@@ -25,6 +27,8 @@ import {
   pdaValueNode,
   publicKeyTypeNode,
   publicKeyValueNode,
+  sizeDiscriminatorNode,
+  snakeCase,
   stringTypeNode,
   stringValueNode,
   variablePdaSeedNode,
@@ -43,7 +47,8 @@ const generated = spawnSync(
 );
 if (generated.status !== 0) process.exit(generated.status ?? 1);
 
-const shank = JSON.parse(readFileSync(rawPath, 'utf8'));
+const shank = JSON.parse(readFileSync(rawPath, 'utf8'), (_key, value) =>
+  value?.defined === 'PageHashV4' ? { array: ['u8', 32] } : value);
 shank.name = 'ambient_auction_v2';
 
 const instructionDocs = {
@@ -57,27 +62,36 @@ const instructionDocs = {
   SetConfigPolicyV2: 'SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number.',
   DisputeBundleVerificationV2: 'Append the read-only verifier history account for a paid verdict dispute.',
   SelectBundleVerifiersV2: 'The writable selection account is the requester refund recipient for initial selection or the dispute account for replacement. A paid replacement can append the bond refund recipient.',
+  CloseBundleVerifierPageV4: 'Use the canonical page when disputed is zero and the dispute page when it is one. The writable funder receives the page rent.',
+  AuthorizeBundleDisputeEvidenceV4: 'The instructions sysvar supplies the verifier signatures over the replacement evidence.',
+  ClaimSmallCreditsV4: 'The token account is the winning node’s Token-2022 associated token account for Small credits.',
+  PostBundlePricing: 'For pages with fixed Flux awards, use PostFluxBundlePricingArgs under the same instruction number.',
+  SealBundlePricing: 'Append one to three read-only verifier pages in ascending page order. The count must equal the escrow’s expected page count.',
+  ClaimFluxEarnings: 'Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new.',
+  WithdrawFluxEarnings: 'The miner signs to withdraw whole lamports from its balance. Any fraction stays in the balance.',
 };
 for (const instruction of shank.instructions) {
   if (instructionDocs[instruction.name]) instruction.docs = [instructionDocs[instruction.name]];
 }
 
+const accountLayouts = shank.metadata.accountLayouts;
+const rustConstants = shank.constants.map(({ name, type, value }) => [name, type, JSON.parse(value)]);
+const seeds = Object.fromEntries(rustConstants
+  .filter(([, type]) => type === 'string').map(([name, , value]) => [name, value]));
 const constants = [
-  ['PROGRAM_ID', 'publicKey', 'Auction111111111111111111111111111111111111'],
-  ['CONFIG_SEED', 'string', 'global_config'],
-  ['CONFIG_POLICY_V2_SEED', 'string', 'policy_v2'],
-  ['BUNDLE_ESCROW_V2_SEED', 'string', 'bundle_escrow_v2'],
-  ['BUNDLE_VERIFIER_PAGE_V2_SEED', 'string', 'bundle_verifier_page_v2'],
-  ['BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED', 'string', 'bundle_dispute_verifier_page_v2'],
-  ['BUNDLE_VERIFICATION_DISPUTE_V2_SEED', 'string', 'bundle_verification_dispute_v2'],
+  ['PROGRAM_ID', 'publicKey', shank.metadata.address],
   ['MAX_VERIFIERS_PER_AUCTION', 'u64', 3],
   ['MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES', 'u64', 6],
-  ['BUNDLE_ESCROW_V2_ACCOUNT_SIZE', 'u64', 568],
-  ['BUNDLE_VERIFIER_PAGE_V2_ACCOUNT_SIZE', 'u64', 880],
-  ['BUNDLE_VERIFICATION_DISPUTE_V2_ACCOUNT_SIZE', 'u64', 192],
-  ['CONFIG_POLICY_V2_ACCOUNT_SIZE', 'u64', 1568],
+  ['BUNDLE_ESCROW_V2_ACCOUNT_SIZE', 'u64', accountLayouts.bundleEscrowV2.size],
+  ['BUNDLE_VERIFIER_PAGE_V2_ACCOUNT_SIZE', 'u64', accountLayouts.bundleVerifierPageV2.size],
+  ['BUNDLE_VERIFICATION_DISPUTE_V2_ACCOUNT_SIZE', 'u64', accountLayouts.bundleVerificationDisputeV2.size],
+  ['CONFIG_POLICY_V2_ACCOUNT_SIZE', 'u64', accountLayouts.configPolicyV2.size],
+  ['MINER_FLUX_BALANCE_ACCOUNT_SIZE', 'u64', accountLayouts.minerFluxBalance.size],
   ['ACCOUNT_LAYOUT_VERSION_V1', 'u8', 1],
   ['ACCOUNT_LAYOUT_VERSION_V2', 'u8', 2],
+  ['ACCOUNT_LAYOUT_VERSION_V3', 'u8', 3],
+  ['ACCOUNT_LAYOUT_VERSION_V4', 'u8', 4],
+  ...rustConstants,
   ['VERIFICATION_VERDICT_V2_UNSET', 'u8', 0],
   ['VERIFICATION_VERDICT_V2_VERIFIED', 'u8', 1],
   ['VERIFICATION_VERDICT_V2_REJECTED', 'u8', 2],
@@ -101,31 +115,16 @@ shank.constants = constants.map(([name, type, value]) => ({
   type,
   value: type === 'string' || type === 'publicKey' ? JSON.stringify(value) : String(value),
 }));
-const accountHeaders = {
-  bundleEscrowV2: [8, 2],
-  bundleVerifierPageV2: [9, 2],
-  bundleVerificationDisputeV2: [10, 1],
-};
-shank.metadata = {
-  ...shank.metadata,
-  dynamicAccounts: 'See idl/V2_INTERFACE.md',
-  accountHeaders,
-  pdas: [
-    ['configPolicyV2', ['global_config', 'policy_v2']],
-    ['bundleEscrowV2', ['bundle_escrow_v2', 'payer', 'bundle_hash', 'bundle_version_le']],
-    ['bundleVerifierPageV2', ['bundle_verifier_page_v2', 'bundle_escrow', 'page_index_le']],
-    ['bundleDisputeVerifierPageV2', ['bundle_dispute_verifier_page_v2', 'bundle_escrow', 'page_index_le']],
-    ['bundleVerificationDisputeV2', ['bundle_verification_dispute_v2', 'bundle_escrow']],
-  ].map(([name, seeds]) => ({ name, seeds })),
-};
-
+const accountHeaders = Object.fromEntries(Object.entries(accountLayouts)
+  .filter(([, layout]) => layout.header)
+  .map(([name, layout]) => [name, layout.header]));
 const literal = (value) => constantPdaSeedNodeFromString('utf8', value);
 const pdas = [
-  pdaNode({ name: 'configPolicyV2', seeds: [literal('global_config'), literal('policy_v2')] }),
+  pdaNode({ name: 'configPolicyV2', seeds: [literal(seeds.CONFIG_SEED), literal(seeds.CONFIG_POLICY_V2_SEED)] }),
   pdaNode({
     name: 'bundleEscrowV2',
     seeds: [
-      literal('bundle_escrow_v2'),
+      literal(seeds.BUNDLE_ESCROW_V2_SEED),
       variablePdaSeedNode('payer', publicKeyTypeNode()),
       variablePdaSeedNode('bundleHash', fixedSizeTypeNode(bytesTypeNode(), 32)),
       variablePdaSeedNode('bundleVersion', numberTypeNode('u32')),
@@ -134,7 +133,7 @@ const pdas = [
   pdaNode({
     name: 'bundleVerifierPageV2',
     seeds: [
-      literal('bundle_verifier_page_v2'),
+      literal(seeds.BUNDLE_VERIFIER_PAGE_V2_SEED),
       variablePdaSeedNode('bundleEscrow', publicKeyTypeNode()),
       variablePdaSeedNode('pageIndex', numberTypeNode('u16')),
     ],
@@ -142,7 +141,7 @@ const pdas = [
   pdaNode({
     name: 'bundleDisputeVerifierPageV2',
     seeds: [
-      literal('bundle_dispute_verifier_page_v2'),
+      literal(seeds.BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED),
       variablePdaSeedNode('bundleEscrow', publicKeyTypeNode()),
       variablePdaSeedNode('pageIndex', numberTypeNode('u16')),
     ],
@@ -150,11 +149,25 @@ const pdas = [
   pdaNode({
     name: 'bundleVerificationDisputeV2',
     seeds: [
-      literal('bundle_verification_dispute_v2'),
+      literal(seeds.BUNDLE_VERIFICATION_DISPUTE_V2_SEED),
       variablePdaSeedNode('bundleEscrow', publicKeyTypeNode()),
     ],
   }),
+  pdaNode({
+    name: 'minerFluxBalance',
+    seeds: [literal(seeds.MINER_FLUX_BALANCE_SEED), variablePdaSeedNode('miner', publicKeyTypeNode())],
+  }),
 ];
+shank.metadata = {
+  ...shank.metadata,
+  dynamicAccounts: 'See idl/V2_INTERFACE.md',
+  accountHeaders,
+  pdas: pdas.map((pda) => ({
+    name: pda.name,
+    seeds: pda.seeds.map((seed) => seed.kind === 'constantPdaSeedNode' ? seed.value.string
+      : snakeCase(seed.name) + (seed.type.kind === 'numberTypeNode' ? `_${seed.type.endian}` : '')),
+  })),
+};
 
 const nativeConstant = ([name, type, value]) => {
   if (type === 'publicKey') return constantNode(name, publicKeyTypeNode(), publicKeyValueNode(value));
@@ -163,18 +176,20 @@ const nativeConstant = ([name, type, value]) => {
 };
 
 const source = createFromRoot(rootNodeFromAnchor(shank)).getRoot();
-const accountPdas = {
-  bundleEscrowV2: 'bundleEscrowV2',
-  bundleVerifierPageV2: 'bundleVerifierPageV2',
-  bundleVerificationDisputeV2: 'bundleVerificationDisputeV2',
-  configPolicyV2: 'configPolicyV2',
-};
-const accounts = source.program.accounts.map((account) => accountNode({
-  ...account,
-  pda: pdaLinkNode(accountPdas[account.name]),
-  discriminators: accountHeaders[account.name]?.map((byte, offset) =>
-    constantDiscriminatorNode(constantValueNode(numberTypeNode('u8'), numberValueNode(byte)), offset)),
-}));
+const accountPdas = Object.fromEntries(Object.entries(accountLayouts).map(([name, { pda }]) => [name, pda]));
+const accounts = source.program.accounts.map((account) => {
+  const { pda, header = [], size } = accountLayouts[account.name];
+  if (account.size !== size) throw new Error(`${account.name}: IDL size ${account.size}, Rust size ${size}`);
+  return accountNode({
+    ...account,
+    pda: pdaLinkNode(pda),
+    discriminators: [
+      ...header.map((byte, offset) =>
+        constantDiscriminatorNode(constantValueNode(numberTypeNode('u8'), numberValueNode(byte)), offset)),
+      sizeDiscriminatorNode(size),
+    ],
+  });
+});
 
 const pdaSeeds = (...entries) => entries.map(([name, value]) => pdaSeedValueNode(name, value));
 const instructionsWithOmittedOptionals = new Set([
@@ -183,19 +198,36 @@ const instructionsWithOmittedOptionals = new Set([
   'postBundleResultV2',
   'disputeBundleVerificationV2',
 ]);
-// The Small payload nests the existing post arguments. Keep the ordinary client builder flat.
-const postArgs = source.program.definedTypes.find((type) => type.name === 'postBundleResultV2Args');
+// Alternate payloads can nest their ordinary arguments. Keep the ordinary builders flat.
+const argumentFields = new Map(source.program.definedTypes
+  .map((type) => [type.name, type.type.fields]));
 const instructions = source.program.instructions.map((instruction) => ({
   ...instruction,
   arguments: instruction.arguments.flatMap((argument) => argument.type.kind === 'definedTypeLinkNode'
-    && argument.type.name === postArgs.name
-    ? postArgs.type.fields.map((field) => instructionArgumentNode(field))
+    && argument.type.name === `${instruction.name}Args`
+    ? argumentFields.get(argument.type.name).map((field) => instructionArgumentNode(field))
     : [argument]),
+  ...(['claimVerifierLstakeV2', 'sealBundlePricing'].includes(instruction.name) && {
+    remainingAccounts: [instructionRemainingAccountsNode(argumentValueNode('bundleVerifierPages'), {
+      isWritable: instruction.name === 'claimVerifierLstakeV2',
+      isSigner: false,
+      isOptional: instruction.name === 'claimVerifierLstakeV2',
+    })],
+  }),
   optionalAccountStrategy: instructionsWithOmittedOptionals.has(instruction.name)
     ? 'omitted'
     : instruction.optionalAccountStrategy,
   accounts: instruction.accounts.map((account) => {
     let defaultValue = account.defaultValue;
+    if (account.name === 'voteProgram') {
+      defaultValue = publicKeyValueNode('Vote111111111111111111111111111111111111111');
+    }
+    if (account.name === 'tokenProgram') {
+      defaultValue = publicKeyValueNode('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
+    }
+    if (account.name === 'instructionsSysvar') {
+      defaultValue = publicKeyValueNode('Sysvar1nstructions1111111111111111111111111');
+    }
     if (instruction.name === 'selectBundleVerifiersV2' && account.name === 'auctionVerifiers') {
       defaultValue = publicKeyValueNode('FhVPJKzKCFcx4miARcLoLc84jPLGxL6e7FaLv2QCFbzh');
     }
@@ -203,25 +235,29 @@ const instructions = source.program.instructions.map((instruction) => ({
       defaultValue = publicKeyValueNode('SysvarS1otHashes111111111111111111111111111');
     }
     if (account.name === 'configPolicy') defaultValue = pdaValueNode('configPolicyV2');
-    if (instruction.name === 'openBundleEscrowV2' && account.name === 'bundleEscrow') {
+    if (['openBundleEscrowV2', 'openBundleEscrowV4', 'openPricedBundleEscrowV4', 'openSmallBundleEscrowV4'].includes(instruction.name) && account.name === 'bundleEscrow') {
       defaultValue = pdaValueNode('bundleEscrowV2', pdaSeeds(
         ['payer', accountValueNode('payer')],
         ['bundleHash', argumentValueNode('bundleHash')],
         ['bundleVersion', argumentValueNode('bundleVersion')],
       ));
     }
-    if (instruction.name === 'initBundleVerifierPageV2' && account.name === 'bundleVerifierPage') {
+    if (['initBundleVerifierPageV2', 'postBundlePricing'].includes(instruction.name) && account.name === 'bundleVerifierPage') {
       defaultValue = pdaValueNode('bundleVerifierPageV2', pdaSeeds(
         ['bundleEscrow', accountValueNode('bundleEscrow')],
         ['pageIndex', argumentValueNode('pageIndex')],
       ));
     }
-    if (instruction.name === 'disputeBundleVerificationV2' && account.name === 'bundleVerificationDispute') {
+    if (['disputeBundleVerificationV2', 'authorizeBundleDisputeEvidenceV4'].includes(instruction.name) && account.name === 'bundleVerificationDispute') {
       defaultValue = pdaValueNode('bundleVerificationDisputeV2', pdaSeeds(
         ['bundleEscrow', accountValueNode('bundleEscrow')],
       ));
     }
-    const accountLink = accountPdas[account.name] ? accountLinkNode(accountPdas[account.name]) : account.accountLink;
+    if (instruction.name === 'withdrawFluxEarnings' && account.name === 'minerBalance') {
+      defaultValue = pdaValueNode('minerFluxBalance', pdaSeeds(['miner', accountValueNode('miner')]));
+    }
+    const accountLink = account.name === 'minerBalance' ? accountLinkNode('minerFluxBalance')
+      : accountPdas[account.name] ? accountLinkNode(accountPdas[account.name]) : account.accountLink;
     return { ...account, ...(defaultValue ? { defaultValue } : {}), ...(accountLink ? { accountLink } : {}) };
   }),
 }));
@@ -231,7 +267,7 @@ const codama = {
   program: {
     ...source.program,
     name: 'ambientAuctionV2',
-    docs: ['Auction instruction numbers 12 through 23. See idl/V2_INTERFACE.md for program support and additional accounts.'],
+    docs: ['Auction program instructions and account layouts. See idl/V2_INTERFACE.md for program support and conditional accounts.'],
     accounts,
     instructions,
     pdas,
@@ -242,6 +278,7 @@ const codama = {
 const outputs = new Map([
   [join(outputRoot, 'idl', 'ambient_auction_v2.json'), `${JSON.stringify(shank, null, 2)}\n`],
   [join(outputRoot, 'codama', 'ambient_auction_v2.json'), `${JSON.stringify(codama, null, 2)}\n`],
+  [join(outputRoot, 'idl', 'REFERENCE.md'), renderReference(shank, codama)],
 ]);
 
 for (const [path, contents] of outputs) {

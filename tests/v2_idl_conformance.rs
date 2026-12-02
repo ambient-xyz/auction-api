@@ -26,58 +26,9 @@ fn shank() -> Value {
     serde_json::from_str(SHANK_IDL).unwrap()
 }
 
-fn definition<'a>(idl: &'a Value, name: &str) -> &'a Value {
-    idl["types"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .chain(idl["accounts"].as_array().unwrap())
-        .find(|definition| definition["name"] == name)
-        .unwrap_or_else(|| panic!("missing IDL definition {name}"))
-}
-
-fn type_size(idl: &Value, ty: &Value) -> usize {
-    if let Some(primitive) = ty.as_str() {
-        return match primitive {
-            "u8" => 1,
-            "u16" => 2,
-            "u32" => 4,
-            "u64" => 8,
-            "publicKey" => 32,
-            other => panic!("unsupported IDL primitive {other}"),
-        };
-    }
-    if let Some(array) = ty.get("array") {
-        return type_size(idl, &array[0]) * array[1].as_u64().unwrap() as usize;
-    }
-    if let Some(name) = ty.get("defined").and_then(Value::as_str) {
-        return definition_size(idl, name);
-    }
-    panic!("unsupported IDL type {ty}");
-}
-
-fn definition_size(idl: &Value, name: &str) -> usize {
-    definition(idl, name)["type"]["fields"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|field| type_size(idl, &field["type"]))
-        .sum()
-}
-
-fn field_offset(idl: &Value, type_name: &str, field_name: &str) -> usize {
-    let fields = definition(idl, type_name)["type"]["fields"]
-        .as_array()
-        .unwrap();
-    let index = fields
-        .iter()
-        .position(|field| field["name"] == field_name)
-        .unwrap_or_else(|| panic!("missing field {type_name}.{field_name}"));
-    fields[..index]
-        .iter()
-        .map(|field| type_size(idl, &field["type"]))
-        .sum()
-}
+#[path = "support/idl.rs"]
+mod idl_support;
+use idl_support::{definition, definition_size, field_offset, type_size};
 
 fn assert_encoding<T: InstructionBytes, U: BorshSerialize>(actual: &T, described: &U) {
     let mut encoded = vec![T::INSTRUCTION as u8];
@@ -154,6 +105,345 @@ fn described_entry(seed: u8) -> schema::BundleVerifierPageV2Entry {
 }
 
 #[test]
+fn shank_and_codama_cover_every_current_instruction() {
+    let mut expected = Vec::new();
+    for tag in 0..=u8::MAX {
+        let Ok(instruction) = AuctionInstruction::try_from(tag) else {
+            continue;
+        };
+        if has_idl(instruction) {
+            expected.push((
+                u64::from(tag),
+                format!("{instruction:?}").to_ascii_lowercase(),
+            ));
+        }
+    }
+    let shank = shank();
+    let codama: Value = serde_json::from_str(CODAMA_IDL).unwrap();
+    for (format, instructions) in [
+        ("Shank", &shank["instructions"]),
+        ("Codama", &codama["program"]["instructions"]),
+    ] {
+        let mut actual: Vec<_> =
+            instructions
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|ix| {
+                    let tag = if format == "Shank" {
+                    assert_eq!(ix["discriminant"]["type"], "u8");
+                    ix["discriminant"]["value"].as_u64()
+                } else {
+                    assert_eq!(ix["discriminators"], json!([{
+                        "kind": "fieldDiscriminatorNode", "name": "discriminator", "offset": 0,
+                    }]));
+                    let discriminator = &ix["arguments"][0];
+                    assert_eq!(discriminator["name"], "discriminator");
+                    assert_eq!(discriminator["type"]["format"], "u8");
+                    discriminator["defaultValue"]["number"].as_u64()
+                }
+                .expect("one-byte instruction discriminator");
+                    (tag, ix["name"].as_str().unwrap().to_ascii_lowercase())
+                })
+                .collect();
+        actual.sort();
+        assert_eq!(
+            actual, expected,
+            "{format} instructions must cover the Rust API"
+        );
+    }
+}
+
+fn has_idl(instruction: AuctionInstruction) -> bool {
+    use AuctionInstruction::*;
+    // The program rejects these legacy instructions before dispatch. Tag 12 is kept for decoding.
+    !matches!(
+        instruction,
+        RequestJob
+            | PlaceBid
+            | EndAuction
+            | CloseBid
+            | SubmitJobOutput
+            | CancelBundle
+            | InitBundle
+            | SubmitValidation
+            | RevealBid
+            | CloseRequest
+            | AppendData
+            | InitConfig
+    )
+}
+
+#[test]
+fn idl_covers_all_rust_payloads_including_shared_tags() {
+    let idl = shank();
+    let codama: Value = serde_json::from_str(CODAMA_IDL).unwrap();
+    let codama_types = codama["program"]["definedTypes"].as_array().unwrap();
+    let mut actual = Vec::new();
+    for ix in idl["instructions"].as_array().unwrap() {
+        let name = ix["name"].as_str().unwrap();
+        let tag = ix["discriminant"]["value"].as_u64().unwrap() as u8;
+        let primary = format!("{name}Args");
+        let args = ix["args"].as_array().unwrap();
+        let size = match args.as_slice() {
+            [] => 0,
+            [arg] => {
+                assert_eq!(arg["type"]["defined"], primary);
+                definition_size(&idl, &primary)
+            }
+            _ => panic!("{name} must carry one Rust POD payload"),
+        };
+        actual.push((tag, primary, size));
+        if let Some(alternates) = idl["metadata"]["alternateArguments"][name].as_array() {
+            for alternate in alternates {
+                let alternate = alternate.as_str().unwrap();
+                assert!(
+                    codama_types
+                        .iter()
+                        .any(|ty| ty["name"].as_str().unwrap().eq_ignore_ascii_case(alternate)),
+                    "missing Codama payload {alternate}"
+                );
+                actual.push((tag, alternate.to_owned(), definition_size(&idl, alternate)));
+            }
+        }
+    }
+    let mut expected: Vec<_> = ambient_auction_api::INSTRUCTION_PAYLOADS
+        .iter()
+        .filter(|(ix, _, _)| has_idl(*ix))
+        .map(|&(ix, name, size)| (ix as u8, name.to_owned(), size))
+        .collect();
+    actual.sort();
+    expected.sort();
+    assert_eq!(
+        actual, expected,
+        "IDL payloads must match the Rust serializers"
+    );
+}
+
+#[test]
+fn pricing_small_and_flux_fields_match_rust_wire_offsets() {
+    let idl = shank();
+    macro_rules! check_fields {
+        ($ty:ident, $($field:ident),+ $(,)?) => {{
+            let type_name = stringify!($ty);
+            let fields = definition(&idl, type_name)["type"]["fields"].as_array().unwrap();
+            let expected = [$((
+                stringify!($field).replace('_', ""),
+                offset_of!(ambient_auction_api::$ty, $field),
+            )),+];
+            assert_eq!(fields.len(), expected.len(), "{type_name}");
+            let mut offset = 0;
+            for (field, (name, rust_offset)) in fields.iter().zip(expected) {
+                assert_eq!(field["name"].as_str().unwrap().to_ascii_lowercase(), name, "{type_name}");
+                assert_eq!(offset, rust_offset, "{type_name}.{name}");
+                offset += type_size(&idl, &field["type"]);
+            }
+            assert_eq!(offset, size_of::<ambient_auction_api::$ty>(), "{type_name}");
+        }};
+    }
+    check_fields!(SlashSmallCreditsArgs, amount, sequence);
+    check_fields!(
+        OpenBundleEscrowV4Args,
+        bundle_version,
+        _reserved0,
+        reward_tier,
+        bundle_hash,
+        coordinator,
+        requester_refund_recipient,
+        total_input_tokens,
+        max_output_tokens,
+        escrow_lamports,
+        expected_page_count,
+        _reserved1
+    );
+    check_fields!(
+        CloseBundleVerifierPageV4Args,
+        page_index,
+        disputed,
+        _reserved
+    );
+    check_fields!(
+        AuthorizeBundleDisputeEvidenceV4Args,
+        verification_hash,
+        page_hashes,
+        quorum_verifier_bitmap,
+        _reserved
+    );
+    check_fields!(
+        OpenPricedBundleEscrowV4Args,
+        bundle_version,
+        _reserved0,
+        reward_tier,
+        bundle_hash,
+        coordinator,
+        requester_refund_recipient,
+        total_input_tokens,
+        max_output_tokens,
+        escrow_lamports,
+        expected_page_count,
+        _reserved1,
+        pricing_commitment
+    );
+    check_fields!(
+        PostBundlePricingArgs,
+        page_index,
+        pricing_entry_count,
+        _reserved,
+        pricing_entries
+    );
+    check_fields!(
+        BundleJobPricingV4,
+        job_id,
+        max_output_tokens,
+        price_per_output_token
+    );
+    check_fields!(PostFluxBundlePricingArgs, pricing, flux);
+    check_fields!(FluxPagePricing, job_bitmap, _reserved, micro_lamports);
+    check_fields!(
+        FluxEscrowAward,
+        lamports,
+        micro_lamports,
+        has_flux_pricing,
+        claimed,
+        _reserved
+    );
+    check_fields!(
+        BundleEscrowLifecycleV4Data,
+        expected_page_count,
+        allocated_page_bitmap,
+        _reserved,
+        small_credit_mint,
+        small_credit_amount
+    );
+    check_fields!(
+        BundleEscrowPricingV4Data,
+        pricing_posted_page_bitmap,
+        pricing_sealed,
+        _reserved0,
+        pricing_commitment
+    );
+    check_fields!(
+        BundleVerifierPageLifecycleV4Data,
+        input_tokens,
+        funder,
+        settlement_deadline_slot
+    );
+    check_fields!(
+        BundleVerifierPagePricingV4Data,
+        pricing_entry_count,
+        _reserved0,
+        pricing_entries
+    );
+    check_fields!(
+        BundleDisputeEvidenceV4Data,
+        verification_hash,
+        page_hashes,
+        authorized,
+        _reserved
+    );
+    check_fields!(SealBundlePricingArgs, _reserved);
+    check_fields!(
+        CommitAuctionSettlementV3Args,
+        auction_hash,
+        winner_node_pubkey
+    );
+    check_fields!(
+        OpenSmallBundleEscrowV4Args,
+        bundle_version,
+        _reserved0,
+        bundle_hash,
+        coordinator,
+        requester_refund_recipient,
+        total_input_tokens,
+        max_output_tokens,
+        expected_page_count,
+        _reserved1,
+        winner_node_pubkey
+    );
+    check_fields!(CommitSmallAuctionSettlementV4Args, auction_hash);
+}
+
+#[test]
+fn new_instruction_accounts_match_rust_order_and_permissions() {
+    use ambient_auction_api::InstructionAccounts;
+    let idl = shank();
+    let codama: Value = serde_json::from_str(CODAMA_IDL).unwrap();
+    // (signer, writable) as supplied by the Rust client for each named role.
+    const READ: (bool, bool) = (false, false);
+    const WRITE: (bool, bool) = (false, true);
+    const SIGN: (bool, bool) = (true, false);
+    const SIGN_WRITE: (bool, bool) = (true, true);
+    macro_rules! check {
+        ($ix:ident, $accounts:ident, {$($field:ident: $flags:expr),+} $(, $pages:ident)?) => {{
+            let accounts = ambient_auction_api::$accounts {
+                $($field: &(stringify!($field).replace('_', ""), $flags)),+,
+                $($pages: &[],)?
+            };
+            let expected: Vec<_> = accounts.iter().cloned().collect();
+            for (instructions, writable) in [
+                (&idl["instructions"], "isMut"),
+                (&codama["program"]["instructions"], "isWritable"),
+            ] {
+                let ix = instructions.as_array().unwrap().iter().find(|ix|
+                    ix["name"].as_str().unwrap().eq_ignore_ascii_case(stringify!($ix))).unwrap();
+                let actual: Vec<_> = ix["accounts"].as_array().unwrap().iter().map(|a| {
+                    assert!(!a["isOptional"].as_bool().unwrap_or(false), "{}.{}", ix["name"], a["name"]);
+                    (a["name"].as_str().unwrap().to_ascii_lowercase(),
+                        (a["isSigner"].as_bool().unwrap(), a[writable].as_bool().unwrap()))
+                }).collect();
+                assert_eq!(actual, expected, "{}", ix["name"]);
+            }
+        }};
+    }
+    check!(SlashSmallCredits, SlashSmallCreditsAccounts, {
+        slash_authority: SIGN, config_policy: WRITE, mint: WRITE, token_account: WRITE, token_program: READ});
+    check!(OpenBundleEscrowV4, OpenBundleEscrowV2Accounts, {
+        payer: SIGN_WRITE, bundle_escrow: WRITE, config_policy: WRITE, system_program: READ});
+    check!(CloseBundleVerifierPageV4, CloseBundleVerifierPageV4Accounts, {
+        funder: WRITE, bundle_escrow: WRITE, bundle_verifier_page: WRITE});
+    check!(AuthorizeBundleDisputeEvidenceV4, AuthorizeBundleDisputeEvidenceV4Accounts, {
+        submitter: SIGN, bundle_escrow: READ, bundle_verification_dispute: WRITE, instructions_sysvar: READ});
+    check!(ClaimSmallCreditsV4, ClaimSmallCreditsV4Accounts, {
+        bundle_escrow: WRITE, config_policy: READ, mint: WRITE, token_account: WRITE, token_program: READ});
+    check!(OpenPricedBundleEscrowV4, OpenBundleEscrowV2Accounts, {
+        payer: SIGN_WRITE, bundle_escrow: WRITE, config_policy: WRITE, system_program: READ});
+    check!(PostBundlePricing, PostBundlePricingAccounts, {
+        coordinator: SIGN, bundle_escrow: WRITE, bundle_verifier_page: WRITE});
+    check!(SealBundlePricing, SealBundlePricingAccounts, {
+        coordinator: SIGN, bundle_escrow: WRITE}, bundle_verifier_pages);
+    check!(CommitAuctionSettlementV3, CommitAuctionSettlementV3Accounts, {
+        coordinator: SIGN, bundle_escrow: WRITE, config_policy: READ, winner_vote_account: READ});
+    check!(OpenSmallBundleEscrowV4, OpenSmallBundleEscrowV4Accounts, {
+        payer: SIGN_WRITE, bundle_escrow: WRITE, config_policy: READ, system_program: READ});
+    check!(CommitSmallAuctionSettlementV4, CommitSmallAuctionSettlementV4Accounts, {
+        coordinator: SIGN, bundle_escrow: WRITE, config_policy: READ});
+    check!(ClaimFluxEarnings, ClaimFluxEarningsAccounts, {
+        payer: SIGN_WRITE, bundle_escrow: WRITE, miner_balance: WRITE,
+        requester_refund_recipient: WRITE, system_program: READ});
+    check!(WithdrawFluxEarnings, WithdrawFluxEarningsAccounts, {
+        miner: SIGN_WRITE, miner_balance: WRITE});
+
+    for (name, optional, writable) in [
+        ("claimVerifierLstakeV2", true, true),
+        ("sealBundlePricing", false, false),
+    ] {
+        let ix = codama["program"]["instructions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|ix| ix["name"] == name)
+            .unwrap();
+        assert_eq!(
+            ix["remainingAccounts"],
+            json!([{
+                "kind": "instructionRemainingAccountsNode", "isOptional": optional, "isSigner": false,
+                "isWritable": writable, "value": {"kind": "argumentValueNode", "name": "bundleVerifierPages"},
+            }])
+        );
+    }
+}
+
+#[test]
 fn generated_instruction_interface_matches_v2_abi() {
     let idl = shank();
     let expected = [
@@ -171,7 +461,6 @@ fn generated_instruction_interface_matches_v2_abi() {
         ("SelectBundleVerifiersV2", 23, 5),
     ];
     let instructions = idl["instructions"].as_array().unwrap();
-    assert_eq!(instructions.len(), expected.len());
     for ((name, discriminator, account_count), instruction) in
         expected.into_iter().zip(instructions)
     {
@@ -506,7 +795,11 @@ fn generated_account_sizes_and_offsets_match_pod_layouts() {
             .find(|account| account["name"] == name)
             .unwrap();
         let discriminators = account["discriminators"].as_array().unwrap();
-        assert_eq!(discriminators.len(), bytes.len());
+        assert_eq!(discriminators.len(), bytes.len() + 1);
+        assert_eq!(
+            discriminators[bytes.len()],
+            json!({"kind": "sizeDiscriminatorNode", "size": account["size"]})
+        );
         for (offset, byte) in bytes.into_iter().enumerate() {
             assert_eq!(discriminators[offset]["offset"], offset);
             assert_eq!(discriminators[offset]["constant"]["value"]["number"], byte);

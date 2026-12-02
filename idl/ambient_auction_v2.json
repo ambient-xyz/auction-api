@@ -27,6 +27,134 @@
       }
     },
     {
+      "name": "BundleEscrowV1",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleEscrowV2Data"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleEscrowV3",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleEscrowV2Data"
+            }
+          },
+          {
+            "name": "small",
+            "type": {
+              "defined": "BundleEscrowV3SmallData"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleEscrowV4Original",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleEscrowV2Data"
+            }
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "defined": "BundleEscrowV2ReservedData"
+            }
+          },
+          {
+            "name": "lifecycle",
+            "type": {
+              "defined": "BundleEscrowLifecycleV4Data"
+            }
+          },
+          {
+            "name": "pricing",
+            "type": {
+              "defined": "BundleEscrowPricingV4Data"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleEscrowV4",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleEscrowV2Data"
+            }
+          },
+          {
+            "name": "reserved",
+            "type": {
+              "defined": "BundleEscrowV2ReservedData"
+            }
+          },
+          {
+            "name": "lifecycle",
+            "type": {
+              "defined": "BundleEscrowLifecycleV4Data"
+            }
+          },
+          {
+            "name": "pricing",
+            "type": {
+              "defined": "BundleEscrowPricingV4Data"
+            }
+          },
+          {
+            "name": "fluxAward",
+            "type": {
+              "defined": "FluxEscrowAward"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "BundleVerifierPageV2",
       "type": {
         "fields": [
@@ -59,6 +187,122 @@
       }
     },
     {
+      "name": "BundleVerifierPageV1",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleVerifierPageV2Data"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleVerifierPageV3",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleVerifierPageV2Data"
+            }
+          },
+          {
+            "name": "small",
+            "type": {
+              "defined": "BundleVerifierPageV3SmallData"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleVerifierPageV4Original",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleVerifierPageV2Data"
+            }
+          },
+          {
+            "name": "lifecycle",
+            "type": {
+              "defined": "BundleVerifierPageLifecycleV4Data"
+            }
+          },
+          {
+            "name": "pricing",
+            "type": {
+              "defined": "BundleVerifierPagePricingV4Data"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleVerifierPageV4",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleVerifierPageV2Data"
+            }
+          },
+          {
+            "name": "lifecycle",
+            "type": {
+              "defined": "BundleVerifierPageLifecycleV4Data"
+            }
+          },
+          {
+            "name": "pricing",
+            "type": {
+              "defined": "BundleVerifierPagePricingV4Data"
+            }
+          },
+          {
+            "name": "fluxPricing",
+            "type": {
+              "defined": "FluxPagePricing"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "BundleVerificationDisputeV2",
       "type": {
         "fields": [
@@ -73,6 +317,58 @@
             "type": {
               "defined": "RawBundleVerificationDisputeV2Data"
             }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleVerificationDisputeV4",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "data",
+            "type": {
+              "defined": "RawBundleVerificationDisputeV2Data"
+            }
+          },
+          {
+            "name": "evidence",
+            "type": {
+              "defined": "BundleDisputeEvidenceV4Data"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "MinerFluxBalance",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "amb",
+            "type": "u64"
+          },
+          {
+            "name": "lamports",
+            "type": "u32"
+          },
+          {
+            "name": "microLamports",
+            "type": "u32"
           }
         ],
         "kind": "struct"
@@ -242,6 +538,193 @@
         ],
         "kind": "struct"
       }
+    }
+  ],
+  "constants": [
+    {
+      "name": "PROGRAM_ID",
+      "type": "publicKey",
+      "value": "\"Auction111111111111111111111111111111111111\""
+    },
+    {
+      "name": "MAX_VERIFIERS_PER_AUCTION",
+      "type": "u64",
+      "value": "3"
+    },
+    {
+      "name": "MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES",
+      "type": "u64",
+      "value": "6"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_ACCOUNT_SIZE",
+      "type": "u64",
+      "value": "568"
+    },
+    {
+      "name": "BUNDLE_VERIFIER_PAGE_V2_ACCOUNT_SIZE",
+      "type": "u64",
+      "value": "880"
+    },
+    {
+      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_ACCOUNT_SIZE",
+      "type": "u64",
+      "value": "192"
+    },
+    {
+      "name": "CONFIG_POLICY_V2_ACCOUNT_SIZE",
+      "type": "u64",
+      "value": "1568"
+    },
+    {
+      "name": "MINER_FLUX_BALANCE_ACCOUNT_SIZE",
+      "type": "u64",
+      "value": "24"
+    },
+    {
+      "name": "ACCOUNT_LAYOUT_VERSION_V1",
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "ACCOUNT_LAYOUT_VERSION_V2",
+      "type": "u8",
+      "value": "2"
+    },
+    {
+      "name": "ACCOUNT_LAYOUT_VERSION_V3",
+      "type": "u8",
+      "value": "3"
+    },
+    {
+      "name": "ACCOUNT_LAYOUT_VERSION_V4",
+      "type": "u8",
+      "value": "4"
+    },
+    {
+      "name": "CONFIG_SEED",
+      "type": "string",
+      "value": "\"global_config\""
+    },
+    {
+      "name": "CONFIG_POLICY_V2_SEED",
+      "type": "string",
+      "value": "\"policy_v2\""
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_SEED",
+      "type": "string",
+      "value": "\"bundle_escrow_v2\""
+    },
+    {
+      "name": "BUNDLE_VERIFIER_PAGE_V2_SEED",
+      "type": "string",
+      "value": "\"bundle_verifier_page_v2\""
+    },
+    {
+      "name": "BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED",
+      "type": "string",
+      "value": "\"bundle_dispute_verifier_page_v2\""
+    },
+    {
+      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_SEED",
+      "type": "string",
+      "value": "\"bundle_verification_dispute_v2\""
+    },
+    {
+      "name": "MINER_FLUX_BALANCE_SEED",
+      "type": "string",
+      "value": "\"miner_flux_balance\""
+    },
+    {
+      "name": "LAMPORTS_PER_AMB",
+      "type": "u64",
+      "value": "1000000000"
+    },
+    {
+      "name": "MICRO_LAMPORTS_PER_LAMPORT",
+      "type": "u32",
+      "value": "1000000"
+    },
+    {
+      "name": "VERIFICATION_VERDICT_V2_UNSET",
+      "type": "u8",
+      "value": "0"
+    },
+    {
+      "name": "VERIFICATION_VERDICT_V2_VERIFIED",
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "VERIFICATION_VERDICT_V2_REJECTED",
+      "type": "u8",
+      "value": "2"
+    },
+    {
+      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_KIND_UNSET",
+      "type": "u8",
+      "value": "0"
+    },
+    {
+      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_KIND_MISSED_VERIFICATION",
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_KIND_PAID_VERDICT_DISPUTE",
+      "type": "u8",
+      "value": "2"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_OPEN",
+      "type": "u64",
+      "value": "0"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_AWARDED",
+      "type": "u64",
+      "value": "1"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_RESULT_POSTED",
+      "type": "u64",
+      "value": "2"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_FINALIZED_VERIFIED",
+      "type": "u64",
+      "value": "3"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_FINALIZED_REJECTED",
+      "type": "u64",
+      "value": "4"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_EXPIRED",
+      "type": "u64",
+      "value": "5"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_PROVISIONAL_VERIFIED",
+      "type": "u64",
+      "value": "6"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_PROVISIONAL_REJECTED",
+      "type": "u64",
+      "value": "7"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_DISPUTED",
+      "type": "u64",
+      "value": "8"
+    },
+    {
+      "name": "BUNDLE_ESCROW_V2_STATUS_INSUFFICIENT_ELIGIBLE_VERIFIERS",
+      "type": "u64",
+      "value": "9"
     }
   ],
   "errors": [
@@ -1144,24 +1627,661 @@
       "docs": [
         "The writable selection account is the requester refund recipient for initial selection or the dispute account for replacement. A paid replacement can append the bond refund recipient."
       ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": false,
+          "isSigner": true,
+          "name": "slashAuthority"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "configPolicy"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "mint"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "tokenAccount"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "tokenProgram"
+        }
+      ],
+      "args": [
+        {
+          "name": "slashSmallCreditsArgs",
+          "type": {
+            "defined": "SlashSmallCreditsArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 25
+      },
+      "name": "SlashSmallCredits"
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": true,
+          "name": "payer"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "configPolicy"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "systemProgram"
+        }
+      ],
+      "args": [
+        {
+          "name": "openBundleEscrowV4Args",
+          "type": {
+            "defined": "OpenBundleEscrowV4Args"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 26
+      },
+      "name": "OpenBundleEscrowV4"
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "funder"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleVerifierPage"
+        }
+      ],
+      "args": [
+        {
+          "name": "closeBundleVerifierPageV4Args",
+          "type": {
+            "defined": "CloseBundleVerifierPageV4Args"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 27
+      },
+      "name": "CloseBundleVerifierPageV4",
+      "docs": [
+        "Use the canonical page when disputed is zero and the dispute page when it is one. The writable funder receives the page rent."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": false,
+          "isSigner": true,
+          "name": "submitter"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleVerificationDispute"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "instructionsSysvar"
+        }
+      ],
+      "args": [
+        {
+          "name": "authorizeBundleDisputeEvidenceV4Args",
+          "type": {
+            "defined": "AuthorizeBundleDisputeEvidenceV4Args"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 28
+      },
+      "name": "AuthorizeBundleDisputeEvidenceV4",
+      "docs": [
+        "The instructions sysvar supplies the verifier signatures over the replacement evidence."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "configPolicy"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "mint"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "tokenAccount"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "tokenProgram"
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 29
+      },
+      "name": "ClaimSmallCreditsV4",
+      "docs": [
+        "The token account is the winning node’s Token-2022 associated token account for Small credits."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": true,
+          "name": "payer"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "configPolicy"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "systemProgram"
+        }
+      ],
+      "args": [
+        {
+          "name": "openPricedBundleEscrowV4Args",
+          "type": {
+            "defined": "OpenPricedBundleEscrowV4Args"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 30
+      },
+      "name": "OpenPricedBundleEscrowV4"
+    },
+    {
+      "accounts": [
+        {
+          "isMut": false,
+          "isSigner": true,
+          "name": "coordinator"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleVerifierPage"
+        }
+      ],
+      "args": [
+        {
+          "name": "postBundlePricingArgs",
+          "type": {
+            "defined": "PostBundlePricingArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 31
+      },
+      "name": "PostBundlePricing",
+      "docs": [
+        "For pages with fixed Flux awards, use PostFluxBundlePricingArgs under the same instruction number."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": false,
+          "isSigner": true,
+          "name": "coordinator"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        }
+      ],
+      "args": [
+        {
+          "name": "sealBundlePricingArgs",
+          "type": {
+            "defined": "SealBundlePricingArgs"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 32
+      },
+      "name": "SealBundlePricing",
+      "docs": [
+        "Append one to three read-only verifier pages in ascending page order. The count must equal the escrow’s expected page count."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": false,
+          "isSigner": true,
+          "name": "coordinator"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "configPolicy"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "winnerVoteAccount"
+        }
+      ],
+      "args": [
+        {
+          "name": "commitAuctionSettlementV3Args",
+          "type": {
+            "defined": "CommitAuctionSettlementV3Args"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 33
+      },
+      "name": "CommitAuctionSettlementV3"
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": true,
+          "name": "payer"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "configPolicy"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "systemProgram"
+        }
+      ],
+      "args": [
+        {
+          "name": "openSmallBundleEscrowV4Args",
+          "type": {
+            "defined": "OpenSmallBundleEscrowV4Args"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 34
+      },
+      "name": "OpenSmallBundleEscrowV4"
+    },
+    {
+      "accounts": [
+        {
+          "isMut": false,
+          "isSigner": true,
+          "name": "coordinator"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "configPolicy"
+        }
+      ],
+      "args": [
+        {
+          "name": "commitSmallAuctionSettlementV4Args",
+          "type": {
+            "defined": "CommitSmallAuctionSettlementV4Args"
+          }
+        }
+      ],
+      "discriminant": {
+        "type": "u8",
+        "value": 35
+      },
+      "name": "CommitSmallAuctionSettlementV4"
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": true,
+          "name": "payer"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "minerBalance"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "requesterRefundRecipient"
+        },
+        {
+          "isMut": false,
+          "isSigner": false,
+          "name": "systemProgram"
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 41
+      },
+      "name": "ClaimFluxEarnings",
+      "docs": [
+        "Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": true,
+          "name": "miner"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "minerBalance"
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 42
+      },
+      "name": "WithdrawFluxEarnings",
+      "docs": [
+        "The miner signs to withdraw whole lamports from its balance. Any fraction stays in the balance."
+      ]
     }
   ],
   "metadata": {
+    "accountLayouts": {
+      "bundleEscrowV1": {
+        "header": [
+          8,
+          1
+        ],
+        "pda": "bundleEscrowV2",
+        "size": 504
+      },
+      "bundleEscrowV2": {
+        "header": [
+          8,
+          2
+        ],
+        "pda": "bundleEscrowV2",
+        "size": 568
+      },
+      "bundleEscrowV3": {
+        "header": [
+          8,
+          3
+        ],
+        "pda": "bundleEscrowV2",
+        "size": 536
+      },
+      "bundleEscrowV4": {
+        "header": [
+          8,
+          4
+        ],
+        "pda": "bundleEscrowV2",
+        "size": 672
+      },
+      "bundleEscrowV4Original": {
+        "header": [
+          8,
+          4
+        ],
+        "pda": "bundleEscrowV2",
+        "size": 656
+      },
+      "bundleVerificationDisputeV2": {
+        "header": [
+          10,
+          1
+        ],
+        "pda": "bundleVerificationDisputeV2",
+        "size": 192
+      },
+      "bundleVerificationDisputeV4": {
+        "header": [
+          10,
+          4
+        ],
+        "pda": "bundleVerificationDisputeV2",
+        "size": 328
+      },
+      "bundleVerifierPageV1": {
+        "header": [
+          9,
+          1
+        ],
+        "pda": "bundleVerifierPageV2",
+        "size": 816
+      },
+      "bundleVerifierPageV2": {
+        "header": [
+          9,
+          2
+        ],
+        "pda": "bundleVerifierPageV2",
+        "size": 880
+      },
+      "bundleVerifierPageV3": {
+        "header": [
+          9,
+          3
+        ],
+        "pda": "bundleVerifierPageV2",
+        "size": 864
+      },
+      "bundleVerifierPageV4": {
+        "header": [
+          9,
+          4
+        ],
+        "pda": "bundleVerifierPageV2",
+        "size": 1232
+      },
+      "bundleVerifierPageV4Original": {
+        "header": [
+          9,
+          4
+        ],
+        "pda": "bundleVerifierPageV2",
+        "size": 1200
+      },
+      "configPolicyV2": {
+        "pda": "configPolicyV2",
+        "size": 1568
+      },
+      "minerFluxBalance": {
+        "header": [
+          13,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "pda": "minerFluxBalance",
+        "size": 24
+      }
+    },
     "address": "Auction111111111111111111111111111111111111",
+    "alternateArguments": {
+      "InitConfigPolicyV2": [
+        "InitConfigPolicySmallV3Args"
+      ],
+      "PostBundlePricing": [
+        "PostFluxBundlePricingArgs"
+      ],
+      "PostBundleResultV2": [
+        "PostBundleResultV3Args"
+      ],
+      "SetConfigPolicyV2": [
+        "SetConfigPolicySmallV3Args"
+      ]
+    },
     "origin": "shank",
     "dynamicAccounts": "See idl/V2_INTERFACE.md",
     "accountHeaders": {
+      "bundleEscrowV1": [
+        8,
+        1
+      ],
       "bundleEscrowV2": [
         8,
         2
+      ],
+      "bundleEscrowV3": [
+        8,
+        3
+      ],
+      "bundleEscrowV4": [
+        8,
+        4
+      ],
+      "bundleEscrowV4Original": [
+        8,
+        4
+      ],
+      "bundleVerificationDisputeV2": [
+        10,
+        1
+      ],
+      "bundleVerificationDisputeV4": [
+        10,
+        4
+      ],
+      "bundleVerifierPageV1": [
+        9,
+        1
       ],
       "bundleVerifierPageV2": [
         9,
         2
       ],
-      "bundleVerificationDisputeV2": [
-        10,
-        1
+      "bundleVerifierPageV3": [
+        9,
+        3
+      ],
+      "bundleVerifierPageV4": [
+        9,
+        4
+      ],
+      "bundleVerifierPageV4Original": [
+        9,
+        4
+      ],
+      "minerFluxBalance": [
+        13,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "pdas": [
@@ -1202,6 +2322,13 @@
         "seeds": [
           "bundle_verification_dispute_v2",
           "bundle_escrow"
+        ]
+      },
+      {
+        "name": "minerFluxBalance",
+        "seeds": [
+          "miner_flux_balance",
+          "miner"
         ]
       }
     ]
@@ -1743,6 +2870,491 @@
       }
     },
     {
+      "name": "SlashSmallCreditsArgs",
+      "type": {
+        "fields": [
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "sequence",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "OpenBundleEscrowV4Args",
+      "type": {
+        "fields": [
+          {
+            "name": "bundleVersion",
+            "type": "u32"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "rewardTier",
+            "type": "u64"
+          },
+          {
+            "name": "bundleHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "coordinator",
+            "type": "publicKey"
+          },
+          {
+            "name": "requesterRefundRecipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "totalInputTokens",
+            "type": "u64"
+          },
+          {
+            "name": "maxOutputTokens",
+            "type": "u64"
+          },
+          {
+            "name": "escrowLamports",
+            "type": "u64"
+          },
+          {
+            "name": "expectedPageCount",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved1",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "CloseBundleVerifierPageV4Args",
+      "type": {
+        "fields": [
+          {
+            "name": "pageIndex",
+            "type": "u16"
+          },
+          {
+            "name": "disputed",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "AuthorizeBundleDisputeEvidenceV4Args",
+      "type": {
+        "fields": [
+          {
+            "name": "verificationHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "pageHashes",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                3
+              ]
+            }
+          },
+          {
+            "name": "quorumVerifierBitmap",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "OpenPricedBundleEscrowV4Args",
+      "type": {
+        "fields": [
+          {
+            "name": "bundleVersion",
+            "type": "u32"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "rewardTier",
+            "type": "u64"
+          },
+          {
+            "name": "bundleHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "coordinator",
+            "type": "publicKey"
+          },
+          {
+            "name": "requesterRefundRecipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "totalInputTokens",
+            "type": "u64"
+          },
+          {
+            "name": "maxOutputTokens",
+            "type": "u64"
+          },
+          {
+            "name": "escrowLamports",
+            "type": "u64"
+          },
+          {
+            "name": "expectedPageCount",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved1",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          },
+          {
+            "name": "pricingCommitment",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleJobPricingV4",
+      "type": {
+        "fields": [
+          {
+            "name": "jobId",
+            "type": "publicKey"
+          },
+          {
+            "name": "maxOutputTokens",
+            "type": "u64"
+          },
+          {
+            "name": "pricePerOutputToken",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "FluxPagePricing",
+      "type": {
+        "fields": [
+          {
+            "name": "jobBitmap",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          },
+          {
+            "name": "microLamports",
+            "type": {
+              "array": [
+                "u32",
+                6
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PostBundlePricingArgs",
+      "type": {
+        "fields": [
+          {
+            "name": "pageIndex",
+            "type": "u16"
+          },
+          {
+            "name": "pricingEntryCount",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          },
+          {
+            "name": "pricingEntries",
+            "type": {
+              "array": [
+                {
+                  "defined": "BundleJobPricingV4"
+                },
+                6
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "PostFluxBundlePricingArgs",
+      "type": {
+        "fields": [
+          {
+            "name": "pricing",
+            "type": {
+              "defined": "PostBundlePricingArgs"
+            }
+          },
+          {
+            "name": "flux",
+            "type": {
+              "defined": "FluxPagePricing"
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "SealBundlePricingArgs",
+      "type": {
+        "fields": [
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "CommitAuctionSettlementV3Args",
+      "type": {
+        "fields": [
+          {
+            "name": "auctionHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "winnerNodePubkey",
+            "type": "publicKey"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "OpenSmallBundleEscrowV4Args",
+      "type": {
+        "fields": [
+          {
+            "name": "bundleVersion",
+            "type": "u32"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "bundleHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "coordinator",
+            "type": "publicKey"
+          },
+          {
+            "name": "requesterRefundRecipient",
+            "type": "publicKey"
+          },
+          {
+            "name": "totalInputTokens",
+            "type": "u64"
+          },
+          {
+            "name": "maxOutputTokens",
+            "type": "u64"
+          },
+          {
+            "name": "expectedPageCount",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved1",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          },
+          {
+            "name": "winnerNodePubkey",
+            "type": "publicKey"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "CommitSmallAuctionSettlementV4Args",
+      "type": {
+        "fields": [
+          {
+            "name": "auctionHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "RequestTierConfigV2",
       "type": {
         "fields": [
@@ -2116,6 +3728,127 @@
       }
     },
     {
+      "name": "BundleEscrowV3SmallData",
+      "type": {
+        "fields": [
+          {
+            "name": "mint",
+            "type": "publicKey"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleEscrowLifecycleV4Data",
+      "type": {
+        "fields": [
+          {
+            "name": "expectedPageCount",
+            "type": "u8"
+          },
+          {
+            "name": "allocatedPageBitmap",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                6
+              ]
+            }
+          },
+          {
+            "name": "smallCreditMint",
+            "type": "publicKey"
+          },
+          {
+            "name": "smallCreditAmount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleEscrowPricingV4Data",
+      "type": {
+        "fields": [
+          {
+            "name": "pricingPostedPageBitmap",
+            "type": "u8"
+          },
+          {
+            "name": "pricingSealed",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                6
+              ]
+            }
+          },
+          {
+            "name": "pricingCommitment",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "FluxEscrowAward",
+      "type": {
+        "fields": [
+          {
+            "name": "lamports",
+            "type": "u64"
+          },
+          {
+            "name": "microLamports",
+            "type": "u32"
+          },
+          {
+            "name": "hasFluxPricing",
+            "type": "u8"
+          },
+          {
+            "name": "claimed",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "RawBundleVerifierPageV2Data",
       "type": {
         "fields": [
@@ -2149,6 +3882,83 @@
               "array": [
                 {
                   "defined": "BundleVerifierPageV2Entry"
+                },
+                6
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleVerifierPageV3SmallData",
+      "type": {
+        "fields": [
+          {
+            "name": "inputTokens",
+            "type": {
+              "array": [
+                "u64",
+                6
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleVerifierPageLifecycleV4Data",
+      "type": {
+        "fields": [
+          {
+            "name": "inputTokens",
+            "type": {
+              "array": [
+                "u64",
+                6
+              ]
+            }
+          },
+          {
+            "name": "funder",
+            "type": "publicKey"
+          },
+          {
+            "name": "settlementDeadlineSlot",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BundleVerifierPagePricingV4Data",
+      "type": {
+        "fields": [
+          {
+            "name": "pricingEntryCount",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          },
+          {
+            "name": "pricingEntries",
+            "type": {
+              "array": [
+                {
+                  "defined": "BundleJobPricingV4"
                 },
                 6
               ]
@@ -2224,6 +4034,53 @@
       }
     },
     {
+      "name": "BundleDisputeEvidenceV4Data",
+      "type": {
+        "fields": [
+          {
+            "name": "verificationHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "pageHashes",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                3
+              ]
+            }
+          },
+          {
+            "name": "authorized",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "ReservedWordV2",
       "type": {
         "fields": [
@@ -2241,162 +4098,5 @@
       }
     }
   ],
-  "version": "0.1.0",
-  "constants": [
-    {
-      "name": "PROGRAM_ID",
-      "type": "publicKey",
-      "value": "\"Auction111111111111111111111111111111111111\""
-    },
-    {
-      "name": "CONFIG_SEED",
-      "type": "string",
-      "value": "\"global_config\""
-    },
-    {
-      "name": "CONFIG_POLICY_V2_SEED",
-      "type": "string",
-      "value": "\"policy_v2\""
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_SEED",
-      "type": "string",
-      "value": "\"bundle_escrow_v2\""
-    },
-    {
-      "name": "BUNDLE_VERIFIER_PAGE_V2_SEED",
-      "type": "string",
-      "value": "\"bundle_verifier_page_v2\""
-    },
-    {
-      "name": "BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED",
-      "type": "string",
-      "value": "\"bundle_dispute_verifier_page_v2\""
-    },
-    {
-      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_SEED",
-      "type": "string",
-      "value": "\"bundle_verification_dispute_v2\""
-    },
-    {
-      "name": "MAX_VERIFIERS_PER_AUCTION",
-      "type": "u64",
-      "value": "3"
-    },
-    {
-      "name": "MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES",
-      "type": "u64",
-      "value": "6"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_ACCOUNT_SIZE",
-      "type": "u64",
-      "value": "568"
-    },
-    {
-      "name": "BUNDLE_VERIFIER_PAGE_V2_ACCOUNT_SIZE",
-      "type": "u64",
-      "value": "880"
-    },
-    {
-      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_ACCOUNT_SIZE",
-      "type": "u64",
-      "value": "192"
-    },
-    {
-      "name": "CONFIG_POLICY_V2_ACCOUNT_SIZE",
-      "type": "u64",
-      "value": "1568"
-    },
-    {
-      "name": "ACCOUNT_LAYOUT_VERSION_V1",
-      "type": "u8",
-      "value": "1"
-    },
-    {
-      "name": "ACCOUNT_LAYOUT_VERSION_V2",
-      "type": "u8",
-      "value": "2"
-    },
-    {
-      "name": "VERIFICATION_VERDICT_V2_UNSET",
-      "type": "u8",
-      "value": "0"
-    },
-    {
-      "name": "VERIFICATION_VERDICT_V2_VERIFIED",
-      "type": "u8",
-      "value": "1"
-    },
-    {
-      "name": "VERIFICATION_VERDICT_V2_REJECTED",
-      "type": "u8",
-      "value": "2"
-    },
-    {
-      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_KIND_UNSET",
-      "type": "u8",
-      "value": "0"
-    },
-    {
-      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_KIND_MISSED_VERIFICATION",
-      "type": "u8",
-      "value": "1"
-    },
-    {
-      "name": "BUNDLE_VERIFICATION_DISPUTE_V2_KIND_PAID_VERDICT_DISPUTE",
-      "type": "u8",
-      "value": "2"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_OPEN",
-      "type": "u64",
-      "value": "0"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_AWARDED",
-      "type": "u64",
-      "value": "1"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_RESULT_POSTED",
-      "type": "u64",
-      "value": "2"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_FINALIZED_VERIFIED",
-      "type": "u64",
-      "value": "3"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_FINALIZED_REJECTED",
-      "type": "u64",
-      "value": "4"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_EXPIRED",
-      "type": "u64",
-      "value": "5"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_PROVISIONAL_VERIFIED",
-      "type": "u64",
-      "value": "6"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_PROVISIONAL_REJECTED",
-      "type": "u64",
-      "value": "7"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_DISPUTED",
-      "type": "u64",
-      "value": "8"
-    },
-    {
-      "name": "BUNDLE_ESCROW_V2_STATUS_INSUFFICIENT_ELIGIBLE_VERIFIERS",
-      "type": "u64",
-      "value": "9"
-    }
-  ]
+  "version": "0.1.0"
 }

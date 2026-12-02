@@ -1,4 +1,4 @@
-//! Shank definitions for auction instruction numbers 12 through 23.
+//! Shank definitions for the auction program interface.
 //!
 //! These types describe the existing POD ABI; the program does not use them at
 //! runtime. Keep them behind the `idl` feature and verify every mirror against
@@ -94,6 +94,80 @@ pub enum AuctionV2Instruction {
     #[account(3, name = "selection_account", mut, optional)]
     #[account(4, name = "bond_refund_recipient", mut, optional)]
     SelectBundleVerifiersV2 = 23,
+
+    #[account(0, name = "slash_authority", sig)]
+    #[account(1, name = "config_policy", mut)]
+    #[account(2, name = "mint", mut)]
+    #[account(3, name = "token_account", mut)]
+    #[account(4, name = "token_program")]
+    SlashSmallCredits(SlashSmallCreditsArgs) = 25,
+
+    #[account(0, name = "payer", mut, sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "config_policy", mut)]
+    #[account(3, name = "system_program")]
+    OpenBundleEscrowV4(OpenBundleEscrowV4Args) = 26,
+
+    #[account(0, name = "funder", mut)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "bundle_verifier_page", mut)]
+    CloseBundleVerifierPageV4(CloseBundleVerifierPageV4Args) = 27,
+
+    #[account(0, name = "submitter", sig)]
+    #[account(1, name = "bundle_escrow")]
+    #[account(2, name = "bundle_verification_dispute", mut)]
+    #[account(3, name = "instructions_sysvar")]
+    AuthorizeBundleDisputeEvidenceV4(AuthorizeBundleDisputeEvidenceV4Args) = 28,
+
+    #[account(0, name = "bundle_escrow", mut)]
+    #[account(1, name = "config_policy")]
+    #[account(2, name = "mint", mut)]
+    #[account(3, name = "token_account", mut)]
+    #[account(4, name = "token_program")]
+    ClaimSmallCreditsV4 = 29,
+
+    #[account(0, name = "payer", mut, sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "config_policy", mut)]
+    #[account(3, name = "system_program")]
+    OpenPricedBundleEscrowV4(OpenPricedBundleEscrowV4Args) = 30,
+
+    #[account(0, name = "coordinator", sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "bundle_verifier_page", mut)]
+    PostBundlePricing(PostBundlePricingArgs) = 31,
+
+    #[account(0, name = "coordinator", sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    SealBundlePricing(SealBundlePricingArgs) = 32,
+
+    #[account(0, name = "coordinator", sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "config_policy")]
+    #[account(3, name = "winner_vote_account")]
+    CommitAuctionSettlementV3(CommitAuctionSettlementV3Args) = 33,
+
+    #[account(0, name = "payer", mut, sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "config_policy")]
+    #[account(3, name = "system_program")]
+    OpenSmallBundleEscrowV4(OpenSmallBundleEscrowV4Args) = 34,
+
+    #[account(0, name = "coordinator", sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "config_policy")]
+    CommitSmallAuctionSettlementV4(CommitSmallAuctionSettlementV4Args) = 35,
+
+    #[account(0, name = "payer", mut, sig)]
+    #[account(1, name = "bundle_escrow", mut)]
+    #[account(2, name = "miner_balance", mut)]
+    #[account(3, name = "requester_refund_recipient", mut)]
+    #[account(4, name = "system_program")]
+    ClaimFluxEarnings = 41,
+
+    #[account(0, name = "miner", mut, sig)]
+    #[account(1, name = "miner_balance", mut)]
+    WithdrawFluxEarnings = 42,
 }
 
 #[derive(borsh::BorshSerialize, ShankType)]
@@ -249,6 +323,141 @@ pub struct DisputeBundleVerificationV2Args {
 
 #[derive(borsh::BorshSerialize, ShankType)]
 #[repr(C)]
+pub struct SlashSmallCreditsArgs {
+    pub amount: u64,
+    pub sequence: u64,
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct OpenBundleEscrowV4Args {
+    pub bundle_version: u32,
+    #[padding]
+    pub reserved0: [u8; 4],
+    pub reward_tier: u64,
+    pub bundle_hash: [u8; 32],
+    pub coordinator: Pubkey,
+    pub requester_refund_recipient: Pubkey,
+    pub total_input_tokens: u64,
+    pub max_output_tokens: u64,
+    pub escrow_lamports: u64,
+    pub expected_page_count: u8,
+    #[padding]
+    pub reserved1: [u8; 7],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct CloseBundleVerifierPageV4Args {
+    pub page_index: u16,
+    pub disputed: u8,
+    #[padding]
+    pub reserved: [u8; 5],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct AuthorizeBundleDisputeEvidenceV4Args {
+    pub verification_hash: [u8; 32],
+    pub page_hashes: [PageHashV4; 3],
+    pub quorum_verifier_bitmap: u8,
+    #[padding]
+    pub reserved: [u8; 7],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct OpenPricedBundleEscrowV4Args {
+    pub bundle_version: u32,
+    #[padding]
+    pub reserved0: [u8; 4],
+    pub reward_tier: u64,
+    pub bundle_hash: [u8; 32],
+    pub coordinator: Pubkey,
+    pub requester_refund_recipient: Pubkey,
+    pub total_input_tokens: u64,
+    pub max_output_tokens: u64,
+    pub escrow_lamports: u64,
+    pub expected_page_count: u8,
+    #[padding]
+    pub reserved1: [u8; 7],
+    pub pricing_commitment: [u8; 32],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct BundleJobPricingV4 {
+    pub job_id: Pubkey,
+    pub max_output_tokens: u64,
+    pub price_per_output_token: u64,
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct FluxPagePricing {
+    pub job_bitmap: u8,
+    #[padding]
+    pub reserved: [u8; 7],
+    pub micro_lamports: [u32; 6],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct PostBundlePricingArgs {
+    pub page_index: u16,
+    pub pricing_entry_count: u8,
+    #[padding]
+    pub reserved: [u8; 5],
+    pub pricing_entries: [BundleJobPricingV4; 6],
+}
+
+/// Alternate tag 31 payload for pages with fixed Flux awards.
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct PostFluxBundlePricingArgs {
+    pub pricing: PostBundlePricingArgs,
+    pub flux: FluxPagePricing,
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct SealBundlePricingArgs {
+    #[padding]
+    pub reserved: [u8; 8],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct CommitAuctionSettlementV3Args {
+    pub auction_hash: [u8; 32],
+    pub winner_node_pubkey: Pubkey,
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct OpenSmallBundleEscrowV4Args {
+    pub bundle_version: u32,
+    #[padding]
+    pub reserved0: [u8; 4],
+    pub bundle_hash: [u8; 32],
+    pub coordinator: Pubkey,
+    pub requester_refund_recipient: Pubkey,
+    pub total_input_tokens: u64,
+    pub max_output_tokens: u64,
+    pub expected_page_count: u8,
+    #[padding]
+    pub reserved1: [u8; 7],
+    pub winner_node_pubkey: Pubkey,
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct CommitSmallAuctionSettlementV4Args {
+    pub auction_hash: [u8; 32],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
 pub struct RequestTierConfigV2 {
     pub bid_reveal_duration: u64,
     pub active_auction_duration: u64,
@@ -353,6 +562,80 @@ pub struct BundleEscrowV2 {
     pub reserved: BundleEscrowV2ReservedData,
 }
 
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleEscrowV1 {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleEscrowV2Data,
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct BundleEscrowV3SmallData {
+    pub mint: Pubkey,
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleEscrowV3 {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleEscrowV2Data,
+    pub small: BundleEscrowV3SmallData,
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct BundleEscrowLifecycleV4Data {
+    pub expected_page_count: u8,
+    pub allocated_page_bitmap: u8,
+    #[padding]
+    pub reserved: [u8; 6],
+    pub small_credit_mint: Pubkey,
+    pub small_credit_amount: u64,
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct BundleEscrowPricingV4Data {
+    pub pricing_posted_page_bitmap: u8,
+    pub pricing_sealed: u8,
+    #[padding]
+    pub reserved0: [u8; 6],
+    pub pricing_commitment: [u8; 32],
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct FluxEscrowAward {
+    pub lamports: u64,
+    pub micro_lamports: u32,
+    pub has_flux_pricing: u8,
+    pub claimed: u8,
+    #[padding]
+    pub reserved: [u8; 2],
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleEscrowV4Original {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleEscrowV2Data,
+    pub reserved: BundleEscrowV2ReservedData,
+    pub lifecycle: BundleEscrowLifecycleV4Data,
+    pub pricing: BundleEscrowPricingV4Data,
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleEscrowV4 {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleEscrowV2Data,
+    pub reserved: BundleEscrowV2ReservedData,
+    pub lifecycle: BundleEscrowLifecycleV4Data,
+    pub pricing: BundleEscrowPricingV4Data,
+    pub flux_award: FluxEscrowAward,
+}
+
 #[derive(ShankType)]
 #[repr(C)]
 pub struct RawBundleVerifierPageV2Data {
@@ -373,6 +656,63 @@ pub struct BundleVerifierPageV2 {
     pub data: RawBundleVerifierPageV2Data,
     #[padding]
     pub reserved: [u8; 64],
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleVerifierPageV1 {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleVerifierPageV2Data,
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct BundleVerifierPageV3SmallData {
+    pub input_tokens: [u64; 6],
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleVerifierPageV3 {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleVerifierPageV2Data,
+    pub small: BundleVerifierPageV3SmallData,
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct BundleVerifierPageLifecycleV4Data {
+    pub input_tokens: [u64; 6],
+    pub funder: Pubkey,
+    pub settlement_deadline_slot: u64,
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct BundleVerifierPagePricingV4Data {
+    pub pricing_entry_count: u8,
+    #[padding]
+    pub reserved0: [u8; 7],
+    pub pricing_entries: [BundleJobPricingV4; 6],
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleVerifierPageV4Original {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleVerifierPageV2Data,
+    pub lifecycle: BundleVerifierPageLifecycleV4Data,
+    pub pricing: BundleVerifierPagePricingV4Data,
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleVerifierPageV4 {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleVerifierPageV2Data,
+    pub lifecycle: BundleVerifierPageLifecycleV4Data,
+    pub pricing: BundleVerifierPagePricingV4Data,
+    pub flux_pricing: FluxPagePricing,
 }
 
 #[derive(ShankType)]
@@ -400,6 +740,37 @@ pub struct RawBundleVerificationDisputeV2Data {
 pub struct BundleVerificationDisputeV2 {
     pub header: AccountHeaderV1,
     pub data: RawBundleVerificationDisputeV2Data,
+}
+
+// Shank accepts named array elements. The generator expands this alias for both evidence layouts.
+type PageHashV4 = [u8; 32];
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct BundleDisputeEvidenceV4Data {
+    pub verification_hash: [u8; 32],
+    pub page_hashes: [PageHashV4; 3],
+    pub authorized: u8,
+    #[padding]
+    pub reserved: [u8; 7],
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct BundleVerificationDisputeV4 {
+    pub header: AccountHeaderV1,
+    pub data: RawBundleVerificationDisputeV2Data,
+    pub evidence: BundleDisputeEvidenceV4Data,
+}
+
+/// PDA seeds: `miner_flux_balance`, miner public key.
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct MinerFluxBalance {
+    pub header: AccountHeaderV1,
+    pub amb: u64,
+    pub lamports: u32,
+    pub micro_lamports: u32,
 }
 
 /// PDA seeds: `global_config`, `policy_v2`.
