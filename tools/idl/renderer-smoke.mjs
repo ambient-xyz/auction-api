@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFromJson } from 'codama';
@@ -225,7 +225,8 @@ writeFileSync(
   readFileSync(join(rustRoot, 'Cargo.toml'), 'utf8') + '\n[[test]]\nname = "smoke"\npath = "tests/smoke.rs"\n',
 );
 
-run('cargo', ['test', '--quiet', '--manifest-path', join(rustRoot, 'Cargo.toml'), '--test', 'smoke'], {
+copyFileSync(join(root, 'tools', 'idl', 'renderer-Cargo.lock'), join(rustRoot, 'Cargo.lock'));
+run('cargo', ['test', '--locked', '--quiet', '--manifest-path', join(rustRoot, 'Cargo.toml'), '--test', 'smoke'], {
   env: { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? join(temporary, 'cargo-target') },
 });
 

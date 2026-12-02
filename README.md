@@ -79,8 +79,9 @@ This Rust build-interface change requires no on-chain account migration.
 
 ## V2 interface definitions
 
-The Shank and Codama files describe auction instruction numbers 12 through 23.
-The interface guide explains which builds accept them and which accounts each operation needs.
-[Shank IDL](idl/ambient_auction_v2.json) · [Codama IDL](codama/ambient_auction_v2.json) · [Interface guide](idl/V2_INTERFACE.md)
+The Shank and Codama files describe the versioned auction instructions and account layouts.
+The caller guide covers optional accounts, verifier page order, and differences between program versions.
+[Interface guide](idl/V2_INTERFACE.md) · [Generated reference](idl/REFERENCE.md) · [Shank IDL](idl/ambient_auction_v2.json) · [Codama IDL](codama/ambient_auction_v2.json)
 
-Run `pnpm idl` to regenerate both files. Run `pnpm idl:check` to compare them.
+Use `pnpm install --frozen-lockfile` and `pnpm idl` to regenerate the files.
+Run `pnpm idl:check` to compare them with the committed versions.
