@@ -1,0 +1,18 @@
+[package]
+name = "auction-miner-idl-fixtures"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The test runner links both candidate checkouts in its temporary directory.
+[dependencies]
+ambient-auction-api = { path = "api" }
+ambient-auction-client = { path = "client" }
+bytemuck = "1"
+serde_json = "1"
+solana-sdk = "2.3.1"
+
+[patch."https://github.com/ambient-xyz/auction-api"]
+ambient-auction-api = { path = "api" }
+
+[workspace]

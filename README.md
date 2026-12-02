@@ -76,3 +76,12 @@ Configuration accounts are unconditional. Remove the `global-config` Cargo featu
 That build-interface change did not renumber existing instructions, alter existing account layouts, or change the `global_config` address seed.
 The current auction program still rejects legacy instruction numbers `0..=11`, including `InitConfig`, before account parsing.
 This Rust build-interface change requires no on-chain account migration.
+
+## V2 interface definitions
+
+The Shank and Codama files describe the versioned auction instructions and account layouts.
+The caller guide covers optional accounts, verifier page order, and differences between program versions.
+[Interface guide](idl/V2_INTERFACE.md) · [Generated reference](idl/REFERENCE.md) · [Shank IDL](idl/ambient_auction_v2.json) · [Codama IDL](codama/ambient_auction_v2.json)
+
+Use `pnpm install --frozen-lockfile` and `pnpm idl` to regenerate the files.
+Run `pnpm idl:check` to compare them with the committed versions.
