@@ -82,6 +82,30 @@ pub struct BundleDisputeEvidenceV4Data {
     pub _reserved: [u8; 7],
 }
 
+pub const BOND_PENDING: u8 = 0;
+pub const BOND_REFUNDABLE: u8 = 1;
+pub const BOND_FORFEITED: u8 = 2;
+pub const BOND_BURNED: u8 = 3;
+
+impl BundleDisputeEvidenceV4Data {
+    /// A resolved decision determines which payments the dispute still owes.
+    pub fn bond_disposition(&self) -> u8 {
+        self._reserved[0]
+    }
+
+    pub fn set_bond_disposition(&mut self, disposition: u8) {
+        self._reserved[0] = disposition;
+    }
+
+    pub fn dispute_round(&self) -> u32 {
+        u32::from_le_bytes(self._reserved[1..5].try_into().unwrap())
+    }
+
+    pub fn set_dispute_round(&mut self, round: u32) {
+        self._reserved[1..5].copy_from_slice(&round.to_le_bytes());
+    }
+}
+
 #[derive(Debug)]
 pub struct BundleVerificationDisputeV2Ref<'a> {
     header: &'a AccountHeaderV1,
