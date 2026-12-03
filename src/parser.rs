@@ -3,9 +3,9 @@
 use {
     crate::instruction::{
         AuctionInstruction, AuthorizeBundleDisputeEvidenceV4Args, ClaimBundleRefundArgs,
-        ClaimDisputeBondArgs, ClaimFluxEarningsAccounts, ClaimFluxEarningsArgs,
-        ClaimSmallCreditsV4Args, ClaimVerifierLstakeV2Args, ClaimWinnerLstakeV2Args,
-        CloseBundleVerifierPageV4Args, CommitAuctionSettlementV2Args,
+        ClaimDisputeBondAccounts, ClaimDisputeBondArgs, ClaimFluxEarningsAccounts,
+        ClaimFluxEarningsArgs, ClaimSmallCreditsV4Args, ClaimVerifierLstakeV2Args,
+        ClaimWinnerLstakeV2Args, CloseBundleVerifierPageV4Args, CommitAuctionSettlementV2Args,
         CommitAuctionSettlementV3Args, CommitSmallAuctionSettlementV4Args,
         DisputeBundleVerificationV2Args, ExpireBundleEscrowV2Args,
         FinalizeBundleVerificationV2Args, InitBundleVerifierPageV2Args,
@@ -434,15 +434,19 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::ClaimDisputeBond => {
-            check_num_auction_accounts(accounts, 3)?;
+            let claim = ClaimDisputeBondAccounts::try_from(accounts)
+                .map_err(|_| ParseInstructionError::InstructionKeyMismatch)?;
             read_auction_instruction::<ClaimDisputeBondArgs>(&data[1..])?;
+            let mut info = json!({
+                "bundle_verification_dispute": pubkey(claim.bundle_verification_dispute),
+                "incinerator": pubkey(claim.incinerator),
+            });
+            if let Some(refund) = claim.bond_refund_recipient {
+                info["bond_refund_recipient"] = json!(pubkey(refund));
+            }
             Ok(ParsedInstruction {
                 instruction_type: "claim_dispute_bond".to_string(),
-                info: json!({
-                    "bundle_verification_dispute": pubkey(&accounts[0]),
-                    "bond_refund_recipient": pubkey(&accounts[1]),
-                    "incinerator": pubkey(&accounts[2]),
-                }),
+                info,
             })
         }
         AuctionInstruction::ClaimWinnerLstakeV2 => {

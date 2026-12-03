@@ -85,6 +85,7 @@ pub struct BundleDisputeEvidenceV4Data {
 pub const BOND_PENDING: u8 = 0;
 pub const BOND_REFUNDABLE: u8 = 1;
 pub const BOND_FORFEITED: u8 = 2;
+pub const BOND_BURNED: u8 = 3;
 
 impl BundleDisputeEvidenceV4Data {
     /// A resolved decision determines which payments the dispute still owes.

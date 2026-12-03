@@ -35,7 +35,8 @@ pub struct ClaimBundleRefundArgs {}
 #[derive(Clone, Debug)]
 pub struct ClaimDisputeBondAccounts<'a, T> {
     pub bundle_verification_dispute: &'a T,
-    pub bond_refund_recipient: &'a T,
+    /// Omit the wallet to burn a forfeited bond independently of its rent refund.
+    pub bond_refund_recipient: Option<&'a T>,
     pub incinerator: &'a T,
 }
 
@@ -43,8 +44,13 @@ impl<'a, T> TryFrom<&'a [T]> for ClaimDisputeBondAccounts<'a, T> {
     type Error = AuctionError;
 
     fn try_from(accounts: &'a [T]) -> Result<Self, Self::Error> {
-        let [bundle_verification_dispute, bond_refund_recipient, incinerator, ..] = accounts else {
+        let [bundle_verification_dispute, remaining @ ..] = accounts else {
             return Err(AuctionError::NotEnoughAccounts);
+        };
+        let (bond_refund_recipient, incinerator) = match remaining {
+            [incinerator] => (None, incinerator),
+            [refund, incinerator, ..] => (Some(refund), incinerator),
+            [] => return Err(AuctionError::NotEnoughAccounts),
         };
         Ok(Self {
             bundle_verification_dispute,
@@ -56,12 +62,9 @@ impl<'a, T> TryFrom<&'a [T]> for ClaimDisputeBondAccounts<'a, T> {
 
 impl<'a, T> InstructionAccounts<'a, T> for ClaimDisputeBondAccounts<'a, T> {
     fn iter(&'a self) -> impl Iterator<Item = &'a T> {
-        [
-            self.bundle_verification_dispute,
-            self.bond_refund_recipient,
-            self.incinerator,
-        ]
-        .into_iter()
+        std::iter::once(self.bundle_verification_dispute)
+            .chain(self.bond_refund_recipient)
+            .chain(std::iter::once(self.incinerator))
     }
 }
 

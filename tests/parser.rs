@@ -346,8 +346,14 @@ fn independent_refunds_and_explicit_dispute_round() {
     let bond = ClaimDisputeBondArgs {}.to_bytes();
     assert_eq!(bond, [44]);
     assert_parsed(
+        bond.clone(),
+        2,
+        &[2, 1],
+        json!({"type":"claim_dispute_bond","info":{"bundle_verification_dispute":key(2), "incinerator":key(1)}}),
+    );
+    assert_parsed(
         bond,
-        3,
+        2,
         &[2, 3, 1],
         json!({
             "type": "claim_dispute_bond", "info": {
