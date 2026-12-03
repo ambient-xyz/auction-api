@@ -3,8 +3,8 @@
 use {
     crate::instruction::{
         AuctionInstruction, AuthorizeBundleDisputeEvidenceV4Args, ClaimBundleRefundArgs,
-        ClaimDisputeBondAccounts, ClaimDisputeBondArgs, ClaimFluxEarningsAccounts,
-        ClaimFluxEarningsArgs, ClaimSmallCreditsV4Args, ClaimVerifierLstakeV2Args,
+        ClaimDisputeBondAccounts, ClaimDisputeBondArgs, ClaimFluxEarningsArgs,
+        ClaimFluxEarningsToBalanceAccounts, ClaimSmallCreditsV4Args, ClaimVerifierLstakeV2Args,
         ClaimWinnerLstakeV2Args, CloseBundleVerifierPageV4Args, CommitAuctionSettlementV2Args,
         CommitAuctionSettlementV3Args, CommitSmallAuctionSettlementV4Args,
         DisputeBundleVerificationV2Args, ExpireBundleEscrowV2Args,
@@ -405,7 +405,7 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::ClaimFluxEarnings => {
-            let claim = ClaimFluxEarningsAccounts::try_from(accounts)
+            let claim = ClaimFluxEarningsToBalanceAccounts::try_from(accounts)
                 .map_err(|_| ParseInstructionError::InstructionKeyMismatch)?;
             read_auction_instruction::<ClaimFluxEarningsArgs>(&data[1..])?;
             let mut info = json!({
