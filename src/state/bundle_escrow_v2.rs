@@ -120,6 +120,21 @@ pub struct BundleEscrowLifecycleV4Data {
     pub small_credit_amount: u64,
 }
 
+impl BundleEscrowLifecycleV4Data {
+    /// Round zero uses the original dispute address.
+    pub fn dispute_round(&self) -> u32 {
+        u32::from_le_bytes(self._reserved[..4].try_into().unwrap())
+    }
+
+    pub fn set_dispute_round(&mut self, round: u32) {
+        self._reserved[..4].copy_from_slice(&round.to_le_bytes());
+    }
+
+    pub fn advance_dispute_round(&mut self) {
+        self.set_dispute_round(self.dispute_round().wrapping_add(1));
+    }
+}
+
 /// Pricing metadata in the combined V4 layout.
 #[derive(Pod, Clone, Copy, Zeroable, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
@@ -416,6 +431,15 @@ impl DerefMut for BundleEscrowV2Mut<'_> {
 }
 
 impl RawBundleEscrowV2Data {
+    /// Older settlements paid ordinary earnings directly and left this byte zero.
+    pub fn ordinary_payout_pending(&self) -> bool {
+        self._reserved1[2] != 0
+    }
+
+    pub fn set_ordinary_payout_pending(&mut self, pending: bool) {
+        self._reserved1[2] = u8::from(pending);
+    }
+
     /// Escrows opened before the rate was introduced have a zero rate.
     pub fn paid_dispute_bond_bps(&self) -> u16 {
         u16::from_le_bytes([self._reserved1[0], self._reserved1[1]])

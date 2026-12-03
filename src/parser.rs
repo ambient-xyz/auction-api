@@ -2,7 +2,8 @@
 
 use {
     crate::instruction::{
-        AuctionInstruction, AuthorizeBundleDisputeEvidenceV4Args, ClaimFluxEarningsArgs,
+        AuctionInstruction, AuthorizeBundleDisputeEvidenceV4Args, ClaimBundleRefundArgs,
+        ClaimDisputeBondArgs, ClaimFluxEarningsAccounts, ClaimFluxEarningsArgs,
         ClaimSmallCreditsV4Args, ClaimVerifierLstakeV2Args, ClaimWinnerLstakeV2Args,
         CloseBundleVerifierPageV4Args, CommitAuctionSettlementV2Args,
         CommitAuctionSettlementV3Args, CommitSmallAuctionSettlementV4Args,
@@ -404,16 +405,43 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::ClaimFluxEarnings => {
-            check_num_auction_accounts(accounts, 5)?;
+            let claim = ClaimFluxEarningsAccounts::try_from(accounts)
+                .map_err(|_| ParseInstructionError::InstructionKeyMismatch)?;
             read_auction_instruction::<ClaimFluxEarningsArgs>(&data[1..])?;
+            let mut info = json!({
+                "payer": pubkey(claim.payer),
+                "bundle_escrow": pubkey(claim.bundle_escrow),
+                "miner_balance": pubkey(claim.miner_balance),
+                "system_program": pubkey(claim.system_program),
+            });
+            if let Some(refund) = claim.requester_refund_recipient {
+                info["requester_refund_recipient"] = json!(pubkey(refund));
+            }
             Ok(ParsedInstruction {
                 instruction_type: "claim_flux_earnings".to_string(),
+                info,
+            })
+        }
+        AuctionInstruction::ClaimBundleRefund => {
+            check_num_auction_accounts(accounts, 2)?;
+            read_auction_instruction::<ClaimBundleRefundArgs>(&data[1..])?;
+            Ok(ParsedInstruction {
+                instruction_type: "claim_bundle_refund".to_string(),
                 info: json!({
-                    "payer": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "miner_balance": pubkey(&accounts[2]),
-                    "requester_refund_recipient": pubkey(&accounts[3]),
-                    "system_program": pubkey(&accounts[4]),
+                    "bundle_escrow": pubkey(&accounts[0]),
+                    "requester_refund_recipient": pubkey(&accounts[1]),
+                }),
+            })
+        }
+        AuctionInstruction::ClaimDisputeBond => {
+            check_num_auction_accounts(accounts, 3)?;
+            read_auction_instruction::<ClaimDisputeBondArgs>(&data[1..])?;
+            Ok(ParsedInstruction {
+                instruction_type: "claim_dispute_bond".to_string(),
+                info: json!({
+                    "bundle_verification_dispute": pubkey(&accounts[0]),
+                    "bond_refund_recipient": pubkey(&accounts[1]),
+                    "incinerator": pubkey(&accounts[2]),
                 }),
             })
         }
@@ -592,24 +620,29 @@ fn parse_instruction_inner(
         }
         AuctionInstruction::DisputeBundleVerificationV2 => {
             check_num_auction_accounts(accounts, 6)?;
-            let dispute = read_auction_instruction::<DisputeBundleVerificationV2Args>(&data[1..])?;
+            let (dispute, round) = DisputeBundleVerificationV2Args::decode_with_round(&data[1..])
+                .map_err(|_| ParseInstructionError::InstructionNotParsable)?;
             let kind = match dispute.kind {
                 BundleVerificationDisputeV2Kind::Unset => "unset",
                 BundleVerificationDisputeV2Kind::MissedVerification => "missed_verification",
                 BundleVerificationDisputeV2Kind::PaidVerdictDispute => "paid_verdict_dispute",
                 _ => "unknown",
             };
+            let mut info = json!({
+                "dispute_payer": pubkey(&accounts[0]),
+                "bundle_escrow": pubkey(&accounts[1]),
+                "bundle_verification_dispute": pubkey(&accounts[2]),
+                "bond_refund_recipient": pubkey(&accounts[3]),
+                "config_policy": pubkey(&accounts[4]),
+                "system_program": pubkey(&accounts[5]),
+                "kind": {"name": kind, "value": u8::from(dispute.kind)},
+            });
+            if let Some(round) = round {
+                info["dispute_round"] = json!(round);
+            }
             Ok(ParsedInstruction {
                 instruction_type: "dispute_bundle_verification_v2".to_string(),
-                info: json!({
-                    "dispute_payer": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "bundle_verification_dispute": pubkey(&accounts[2]),
-                    "bond_refund_recipient": pubkey(&accounts[3]),
-                    "config_policy": pubkey(&accounts[4]),
-                    "system_program": pubkey(&accounts[5]),
-                    "kind": {"name": kind, "value": u8::from(dispute.kind)},
-                }),
+                info,
             })
         }
         AuctionInstruction::SelectBundleVerifiersV2 => {

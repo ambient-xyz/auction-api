@@ -7,6 +7,7 @@ use std::net;
 mod append_data;
 mod authorize_bundle_dispute_evidence_v4;
 mod cancel_bundle;
+mod claim_payments;
 mod claim_small_credits_v4;
 mod claim_verifier_lstake_v2;
 mod claim_winner_lstake_v2;
@@ -42,6 +43,7 @@ use crate::macros::impl_instruction_data;
 pub use append_data::*;
 pub use authorize_bundle_dispute_evidence_v4::*;
 pub use cancel_bundle::*;
+pub use claim_payments::*;
 pub use claim_small_credits_v4::*;
 pub use claim_verifier_lstake_v2::*;
 pub use claim_winner_lstake_v2::*;
@@ -114,6 +116,8 @@ pub enum AuctionInstruction {
     CommitSmallAuctionSettlementV4 = 35,
     ClaimFluxEarnings = 41,
     WithdrawFluxEarnings = 42,
+    ClaimBundleRefund = 43,
+    ClaimDisputeBond = 44,
 }
 
 #[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug)]
@@ -204,6 +208,7 @@ impl_instruction_data!(
     InitConfigPolicySmallV3Args => InitConfigPolicyV2,
     InitBundleVerifierPageV2Args => InitBundleVerifierPageV2,
     DisputeBundleVerificationV2Args => DisputeBundleVerificationV2,
+    DisputeBundleVerificationV2RoundArgs => DisputeBundleVerificationV2,
     SelectBundleVerifiersV2Args => SelectBundleVerifiersV2,
     PostBundleResultV3Args => PostBundleResultV2,
     SlashSmallCreditsArgs => SlashSmallCredits,
@@ -212,6 +217,8 @@ impl_instruction_data!(
     PostFluxBundlePricingArgs => PostBundlePricing,
     ClaimFluxEarningsArgs => ClaimFluxEarnings,
     WithdrawFluxEarningsArgs => WithdrawFluxEarnings,
+    ClaimBundleRefundArgs => ClaimBundleRefund,
+    ClaimDisputeBondArgs => ClaimDisputeBond,
     SealBundlePricingArgs => SealBundlePricing,
     CommitAuctionSettlementV3Args => CommitAuctionSettlementV3,
     OpenSmallBundleEscrowV4Args => OpenSmallBundleEscrowV4,

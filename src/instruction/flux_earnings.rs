@@ -6,7 +6,8 @@ pub struct ClaimFluxEarningsAccounts<'a, T> {
     pub payer: &'a T,
     pub bundle_escrow: &'a T,
     pub miner_balance: &'a T,
-    pub requester_refund_recipient: &'a T,
+    /// Older clients include this account. A miner credit does not use it.
+    pub requester_refund_recipient: Option<&'a T>,
     pub system_program: &'a T,
 }
 
@@ -14,10 +15,13 @@ impl<'a, T> TryFrom<&'a [T]> for ClaimFluxEarningsAccounts<'a, T> {
     type Error = AuctionError;
 
     fn try_from(accounts: &'a [T]) -> Result<Self, Self::Error> {
-        let [payer, bundle_escrow, miner_balance, requester_refund_recipient, system_program, ..] =
-            accounts
-        else {
+        let [payer, bundle_escrow, miner_balance, remaining @ ..] = accounts else {
             return Err(AuctionError::NotEnoughAccounts);
+        };
+        let (requester_refund_recipient, system_program) = match remaining {
+            [system] => (None, system),
+            [refund, system, ..] => (Some(refund), system),
+            [] => return Err(AuctionError::NotEnoughAccounts),
         };
         Ok(Self {
             payer,
@@ -31,14 +35,10 @@ impl<'a, T> TryFrom<&'a [T]> for ClaimFluxEarningsAccounts<'a, T> {
 
 impl<'a, T> InstructionAccounts<'a, T> for ClaimFluxEarningsAccounts<'a, T> {
     fn iter(&'a self) -> impl Iterator<Item = &'a T> {
-        [
-            self.payer,
-            self.bundle_escrow,
-            self.miner_balance,
-            self.requester_refund_recipient,
-            self.system_program,
-        ]
-        .into_iter()
+        [self.payer, self.bundle_escrow, self.miner_balance]
+            .into_iter()
+            .chain(self.requester_refund_recipient)
+            .chain(std::iter::once(self.system_program))
     }
 }
 
