@@ -5,8 +5,8 @@ The [Codama IDL](../codama/ambient_auction_v2.json) and [Shank IDL](ambient_auct
 
 Choose the encoding that the program on your chain accepts. Tag 12 is for historical decoding.
 Tag 19 requires a development build with `dev-config-policy-init`.
-Flux credits and withdrawals require a program that implements tags 41 and 42.
-[Program dispatch](https://github.com/AmbientCrypto/auction-program/blob/eabaa5c420e3490098120944840ad7e98dd2c9d8/program/src/lib.rs)
+Miner credits and withdrawals use tags 41 and 42. Independent requester and bond claims require tags 43 and 44.
+[Program dispatch](https://github.com/AmbientCrypto/auction-program/blob/a05b8332325240458ae78ea78f896e41df73c64f/program/src/lib.rs)
 
 ## Building an instruction
 
@@ -14,7 +14,7 @@ Instruction data starts with a one-byte tag. An alternate argument format uses t
 Select the format used by the escrow and program revision. For Flux finalization, serialize the exact payout the verifiers signed, including a zero fractional remainder.
 [Argument types](../src/instruction/mod.rs) · [Flux finalization encoding](../src/instruction/finalize_bundle_verification_v2.rs)
 
-Supply optional accounts in their listed order. Omit unused trailing accounts.
+Supply optional accounts in their listed order. Omit an unused optional account entirely, including a refund wallet before the system program (tag 41) or incinerator (tag 44).
 For Small V3 settlement, supply both verifier history and slot hashes.
 For replacement evidence, supply the staging page before the dispute account.
 
@@ -24,6 +24,8 @@ For replacement evidence, supply the staging page before the dispute account.
 | Ordinary page-backed finalization | Writable canonical pages in ascending page-index order. |
 | Disputed finalization | Dispute account, bond refund recipient, incinerator (all writable). Then for each page index in ascending order, append the read-only staging page followed by the writable canonical page. [Rust builder](https://github.com/ambient-xyz/auction-client/blob/582cfa5664497ef2cd1e6b79d854344a499f17ba/src/sdk/instructions.rs#L1337-L1346) |
 | Disputed expiry | Writable dispute account, then writable bond refund recipient. For a paid verdict, append the writable winner node last. |
+
+Round zero uses the original dispute address. For a positive round, append its four little-endian bytes to the dispute PDA seeds and serialize `DisputeBundleVerificationV2RoundArgs` when opening it. Use the resulting address for evidence, settlement, and bond collection.
 
 ## Reading accounts
 

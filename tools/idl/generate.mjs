@@ -65,9 +65,12 @@ const instructionDocs = {
   CloseBundleVerifierPageV4: 'Use the canonical page when disputed is zero and the dispute page when it is one. The writable funder receives the page rent.',
   AuthorizeBundleDisputeEvidenceV4: 'The instructions sysvar supplies the verifier signatures over the replacement evidence.',
   ClaimSmallCreditsV4: 'The token account is the winning node’s Token-2022 associated token account for Small credits.',
+  OpenPricedBundleEscrowV4: 'Append the recorded refund recipient when it differs from the payer.',
   PostBundlePricing: 'For pages with fixed Flux awards, use PostFluxBundlePricingArgs under the same instruction number.',
   SealBundlePricing: 'Append one to three read-only verifier pages in ascending page order. The count must equal the escrow’s expected page count.',
-  ClaimFluxEarnings: 'Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new.',
+  ClaimFluxEarnings: 'A signing payer credits the winning miner’s ordinary and exact Flux earnings and funds any new balance account. Omit the refund wallet for an independent credit.',
+  ClaimBundleRefund: 'Collect the terminal escrow’s available refund. A later miner credit can free a rounding lamport for another claim.',
+  ClaimDisputeBond: 'Use the recorded recipient to collect a refundable bond and rent, or rent after forfeiture. Omit the recipient to burn a forfeited bond and leave the rent for later.',
   WithdrawFluxEarnings: 'The miner signs to withdraw whole lamports from its balance. Any fraction stays in the balance.',
 };
 for (const instruction of shank.instructions) {
@@ -154,6 +157,14 @@ const pdas = [
     ],
   }),
   pdaNode({
+    name: 'bundleVerificationDisputeRound',
+    seeds: [
+      literal(seeds.BUNDLE_VERIFICATION_DISPUTE_V2_SEED),
+      variablePdaSeedNode('bundleEscrow', publicKeyTypeNode()),
+      variablePdaSeedNode('round', numberTypeNode('u32')),
+    ],
+  }),
+  pdaNode({
     name: 'minerFluxBalance',
     seeds: [literal(seeds.MINER_FLUX_BALANCE_SEED), variablePdaSeedNode('miner', publicKeyTypeNode())],
   }),
@@ -198,6 +209,9 @@ const accounts = source.program.accounts.map((account) => {
 
 const pdaSeeds = (...entries) => entries.map(([name, value]) => pdaSeedValueNode(name, value));
 const instructionsWithOmittedOptionals = new Set([
+  'openPricedBundleEscrowV4',
+  'claimFluxEarnings',
+  'claimDisputeBond',
   'commitAuctionSettlementV2',
   'selectBundleVerifiersV2',
   'postBundleResultV2',
@@ -207,6 +221,7 @@ const instructionsWithOmittedOptionals = new Set([
 const argumentFields = new Map(source.program.definedTypes
   .map((type) => [type.name, type.type.fields]));
 const fixedAddresses = {
+  incinerator: '1nc1nerator11111111111111111111111111111111',
   voteProgram: 'Vote111111111111111111111111111111111111111',
   tokenProgram: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
   instructionsSysvar: 'Sysvar1nstructions1111111111111111111111111',

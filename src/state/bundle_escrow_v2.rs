@@ -123,11 +123,11 @@ pub struct BundleEscrowLifecycleV4Data {
 impl BundleEscrowLifecycleV4Data {
     /// Round zero uses the original dispute address.
     pub fn dispute_round(&self) -> u32 {
-        u32::from_le_bytes(self._reserved[..4].try_into().unwrap())
+        u32::from_le_bytes(*self._reserved.last_chunk::<4>().unwrap())
     }
 
     pub fn set_dispute_round(&mut self, round: u32) {
-        self._reserved[..4].copy_from_slice(&round.to_le_bytes());
+        *self._reserved.last_chunk_mut::<4>().unwrap() = round.to_le_bytes();
     }
 
     pub fn advance_dispute_round(&mut self) {
