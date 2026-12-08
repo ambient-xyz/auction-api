@@ -165,6 +165,11 @@ const pdas = [
     ],
   }),
   pdaNode({
+    name: 'replayAnchorV1',
+    seeds: [literal(seeds.REPLAY_ANCHOR_V1_SEED), variablePdaSeedNode('minerNode', publicKeyTypeNode()),
+      variablePdaSeedNode('engine', fixedSizeTypeNode(bytesTypeNode(), 32))],
+  }),
+  pdaNode({
     name: 'minerFluxBalance',
     seeds: [literal(seeds.MINER_FLUX_BALANCE_SEED), variablePdaSeedNode('miner', publicKeyTypeNode())],
   }),

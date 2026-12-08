@@ -31,6 +31,7 @@ Fixed accounts appear in transaction order. Parentheses show permissions and opt
 | 33 | `CommitAuctionSettlementV3` | `coordinator` (read-only, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `winnerVoteAccount` (read-only) |
 | 34 | `OpenSmallBundleEscrowV4` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `systemProgram` (read-only) |
 | 35 | `CommitSmallAuctionSettlementV4` | `coordinator` (read-only, signer), `bundleEscrow` (writable), `configPolicy` (read-only) |
+| 36 | `AnchorReplaySpansV1` | `minerNode` (read-only, signer), `payer` (writable, signer), `replayAnchor` (writable), `systemProgram` (read-only) |
 | 41 | `ClaimFluxEarnings` | `payer` (writable, signer), `bundleEscrow` (writable), `minerBalance` (writable), `requesterRefundRecipient` (writable, optional), `systemProgram` (read-only) |
 | 42 | `WithdrawFluxEarnings` | `miner` (writable, signer), `minerBalance` (writable) |
 | 43 | `ClaimBundleRefund` | `bundleEscrow` (writable), `requesterRefundRecipient` (writable) |
@@ -46,7 +47,7 @@ These types use the same tag as the ordinary instruction.
 | `InitConfigPolicyV2` | `InitConfigPolicySmallV3Args` |
 | `PostBundlePricing` | `PostFluxBundlePricingArgs` |
 | `PostBundleResultV2` | `PostBundleResultV3Args` |
-| `SetConfigPolicyV2` | `SetConfigPolicySmallV3Args` |
+| `SetConfigPolicyV2` | `SetConfigPolicySmallV3Args`, `SetConfigPolicyReplayV1Args` |
 
 ## Instruction notes
 
@@ -75,6 +76,7 @@ These types use the same tag as the ordinary instruction.
 
 | Layout | Bytes | Header prefix in decimal |
 | --- | ---: | --- |
+| `replayAnchorV1` | 480 | `11, 1` |
 | `bundleEscrowV2` | 568 | `8, 2` |
 | `bundleEscrowV1` | 504 | `8, 1` |
 | `bundleEscrowV3` | 536 | `8, 3` |
@@ -100,4 +102,5 @@ These types use the same tag as the ordinary instruction.
 | `bundleDisputeVerifierPageV2` | `"bundle_dispute_verifier_page_v2"` (utf8), `bundleEscrow` (public key), `pageIndex` (`u16`, le) |
 | `bundleVerificationDisputeV2` | `"bundle_verification_dispute_v2"` (utf8), `bundleEscrow` (public key) |
 | `bundleVerificationDisputeRound` | `"bundle_verification_dispute_v2"` (utf8), `bundleEscrow` (public key), `round` (`u32`, le) |
+| `replayAnchorV1` | `"replay_anchor_v1"` (utf8), `minerNode` (public key), `engine` (32 bytes) |
 | `minerFluxBalance` | `"miner_flux_balance"` (utf8), `miner` (public key) |

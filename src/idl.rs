@@ -159,6 +159,12 @@ pub enum AuctionV2Instruction {
     #[account(2, name = "config_policy")]
     CommitSmallAuctionSettlementV4(CommitSmallAuctionSettlementV4Args) = 35,
 
+    #[account(0, name = "miner_node", sig)]
+    #[account(1, name = "payer", mut, sig)]
+    #[account(2, name = "replay_anchor", mut)]
+    #[account(3, name = "system_program")]
+    AnchorReplaySpansV1(AnchorReplaySpansV1Args) = 36,
+
     #[account(0, name = "payer", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
     #[account(2, name = "miner_balance", mut)]
@@ -336,6 +342,57 @@ pub struct DisputeBundleVerificationV2Args {
 pub struct DisputeBundleVerificationV2RoundArgs {
     pub dispute: DisputeBundleVerificationV2Args,
     pub round: u32,
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct AnchorReplaySpansV1Args {
+    pub engine: [u8; 32],
+    pub span_id: u64,
+    pub commit_sha256: [u8; 32],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct SetConfigPolicyReplayV1Args {
+    pub patch_kind: u8,
+    pub reserved0: [u8; 7],
+    pub replay: ReplayPolicyV1,
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct ReplayPolicyV1 {
+    pub class_id: [u8; 32],
+    pub version: u8,
+    pub tier_mask: u8,
+    pub arbiters: u8,
+    pub reserved0: [u8; 5],
+    pub hold_slots: u64,
+    pub reserved1: [u8; 16],
+    pub forfeit_mask: u16,
+    pub suspension_hours: [u16; 15],
+}
+
+#[derive(ShankType)]
+#[repr(C)]
+pub struct ReplayAnchorEntryV1 {
+    pub span_id: u64,
+    pub slot: u64,
+    pub commit_sha256: [u8; 32],
+}
+
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct ReplayAnchorV1 {
+    pub header: AccountHeaderV1,
+    pub miner_node: Pubkey,
+    pub engine: [u8; 32],
+    pub first_span_id: u64,
+    pub anchor_count: u64,
+    pub bump: u8,
+    pub reserved0: [u8; 7],
+    pub recent: [ReplayAnchorEntryV1; 8],
 }
 
 #[derive(borsh::BorshSerialize, ShankType)]
@@ -605,8 +662,9 @@ pub struct BundleEscrowV3 {
 pub struct BundleEscrowLifecycleV4Data {
     pub expected_page_count: u8,
     pub allocated_page_bitmap: u8,
+    pub exact_replay: u8,
     /// The last four bytes hold the current little-endian dispute round.
-    pub reserved: [u8; 6],
+    pub reserved: [u8; 5],
     pub small_credit_mint: Pubkey,
     pub small_credit_amount: u64,
 }
@@ -817,7 +875,7 @@ pub struct ConfigPolicyV2 {
     pub small_credit_slash_sequence: u64,
     #[padding]
     pub reserved_small_credit_slash_sequence: [u8; 24],
-    pub reserved_words: [ReservedWordV2; 3],
+    pub replay: ReplayPolicyV1,
     pub v2_account_layout_version: u8,
     #[padding]
     pub reserved2: [u8; 7],

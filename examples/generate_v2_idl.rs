@@ -53,6 +53,10 @@ fn account_layouts() -> Map<String, Value> {
             );
         }
     }
+    layouts.insert("replayAnchorV1".into(), json!({
+        "pda": "replayAnchorV1", "size": ambient_auction_api::ReplayAnchorV1::LEN,
+        "header": [AccountDiscriminator::ReplayAnchorV1 as u8, V1 as u8],
+    }));
     let header = MinerFluxBalance::new().header;
     layouts.insert("minerFluxBalance".into(), json!({
         "pda": "minerFluxBalance", "size": MinerFluxBalance::LEN, "header": bytemuck::bytes_of(&header),
@@ -96,6 +100,7 @@ fn main() {
         seed!(BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED),
         seed!(BUNDLE_VERIFICATION_DISPUTE_V2_SEED),
         seed!(MINER_FLUX_BALANCE_SEED),
+        seed!(REPLAY_ANCHOR_V1_SEED),
         {"name": "LAMPORTS_PER_AMB", "type": "u64", "value": LAMPORTS_PER_AMB.to_string()},
         {"name": "MICRO_LAMPORTS_PER_LAMPORT", "type": "u32", "value": MICRO_LAMPORTS_PER_LAMPORT.to_string()},
     ]);
