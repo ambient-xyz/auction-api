@@ -1,6 +1,13 @@
 use serde_json::Value;
 
-pub(super) fn definition<'a>(idl: &'a Value, name: &str) -> &'a Value {
+pub(super) fn idls() -> (Value, Value) {
+    (
+        serde_json::from_str(include_str!("../../idl/ambient_auction_v2.json")).unwrap(),
+        serde_json::from_str(include_str!("../../codama/ambient_auction_v2.json")).unwrap(),
+    )
+}
+
+fn definition<'a>(idl: &'a Value, name: &str) -> &'a Value {
     idl["types"]
         .as_array()
         .unwrap()
@@ -10,7 +17,7 @@ pub(super) fn definition<'a>(idl: &'a Value, name: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("missing IDL definition {name}"))
 }
 
-pub(super) fn type_size(idl: &Value, ty: &Value) -> usize {
+fn type_size(idl: &Value, ty: &Value) -> usize {
     if let Some(primitive) = ty.as_str() {
         return match primitive {
             "u8" => 1,
@@ -43,12 +50,14 @@ pub fn field_offset(idl: &Value, type_name: &str, field_name: &str) -> usize {
     let fields = definition(idl, type_name)["type"]["fields"]
         .as_array()
         .unwrap();
-    let index = fields
-        .iter()
-        .position(|field| field["name"] == field_name)
-        .unwrap_or_else(|| panic!("missing field {type_name}.{field_name}"));
-    fields[..index]
-        .iter()
-        .map(|field| type_size(idl, &field["type"]))
-        .sum()
+    // Rust fields are snake_case and Shank fields are camelCase.
+    let name = field_name.replace('_', "");
+    let mut offset = 0;
+    for field in fields {
+        if field["name"].as_str().unwrap().eq_ignore_ascii_case(&name) {
+            return offset;
+        }
+        offset += type_size(idl, &field["type"]);
+    }
+    panic!("missing field {type_name}.{field_name}");
 }

@@ -17,13 +17,13 @@ Select the format used by the escrow and program revision. For Flux finalization
 Supply optional accounts in their listed order. Omit unused trailing accounts.
 For Small V3 settlement, supply both verifier history and slot hashes.
 For replacement evidence, supply the staging page before the dispute account.
-For a verifier claim, append the writable verifier pages in ascending page-index order.
 
-For ordinary page-backed finalization, append the canonical pages in ascending order. The Rust client marks them writable.
-For disputed finalization, first append the writable dispute account, bond refund recipient, and incinerator.
-Then append the read-only staging page and writable canonical page for each page index in order.
-For disputed expiry, append the writable dispute account and bond refund recipient.
-Paid-verdict expiry also takes the writable winner node.
+| Operation | Accounts to append, in order |
+| --- | --- |
+| Verifier claim | Writable verifier pages in ascending page-index order. |
+| Ordinary page-backed finalization | Writable canonical pages in ascending page-index order. |
+| Disputed finalization | Dispute account, bond refund recipient, incinerator (all writable). Then for each page index in ascending order, append the read-only staging page followed by the writable canonical page. [Rust builder](https://github.com/ambient-xyz/auction-client/blob/582cfa5664497ef2cd1e6b79d854344a499f17ba/src/sdk/instructions.rs#L1337-L1346) |
+| Disputed expiry | Writable dispute account, then writable bond refund recipient. For a paid verdict, append the writable winner node last. |
 
 ## Reading accounts
 

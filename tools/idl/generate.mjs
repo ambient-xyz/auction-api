@@ -113,7 +113,7 @@ const constants = [
 shank.constants = constants.map(([name, type, value]) => ({
   name,
   type,
-  value: type === 'string' || type === 'publicKey' ? JSON.stringify(value) : String(value),
+  value: JSON.stringify(value),
 }));
 const accountHeaders = Object.fromEntries(Object.entries(accountLayouts)
   .filter(([, layout]) => layout.header)
@@ -158,14 +158,19 @@ const pdas = [
     seeds: [literal(seeds.MINER_FLUX_BALANCE_SEED), variablePdaSeedNode('miner', publicKeyTypeNode())],
   }),
 ];
+function seedName(seed) {
+  if (seed.kind === 'constantPdaSeedNode') return seed.value.string;
+  const name = snakeCase(seed.name);
+  return seed.type.kind === 'numberTypeNode' ? name + '_' + seed.type.endian : name;
+}
+
 shank.metadata = {
   ...shank.metadata,
   dynamicAccounts: 'See idl/V2_INTERFACE.md',
   accountHeaders,
   pdas: pdas.map((pda) => ({
     name: pda.name,
-    seeds: pda.seeds.map((seed) => seed.kind === 'constantPdaSeedNode' ? seed.value.string
-      : snakeCase(seed.name) + (seed.type.kind === 'numberTypeNode' ? `_${seed.type.endian}` : '')),
+    seeds: pda.seeds.map(seedName),
   })),
 };
 
@@ -201,66 +206,72 @@ const instructionsWithOmittedOptionals = new Set([
 // Alternate payloads can nest their ordinary arguments. Keep the ordinary builders flat.
 const argumentFields = new Map(source.program.definedTypes
   .map((type) => [type.name, type.type.fields]));
-const instructions = source.program.instructions.map((instruction) => ({
-  ...instruction,
-  arguments: instruction.arguments.flatMap((argument) => argument.type.kind === 'definedTypeLinkNode'
-    && argument.type.name === `${instruction.name}Args`
-    ? argumentFields.get(argument.type.name).map((field) => instructionArgumentNode(field))
-    : [argument]),
-  ...(['claimVerifierLstakeV2', 'sealBundlePricing'].includes(instruction.name) && {
-    remainingAccounts: [instructionRemainingAccountsNode(argumentValueNode('bundleVerifierPages'), {
-      isWritable: instruction.name === 'claimVerifierLstakeV2',
-      isSigner: false,
-      isOptional: instruction.name === 'claimVerifierLstakeV2',
-    })],
-  }),
-  optionalAccountStrategy: instructionsWithOmittedOptionals.has(instruction.name)
-    ? 'omitted'
-    : instruction.optionalAccountStrategy,
-  accounts: instruction.accounts.map((account) => {
-    let defaultValue = account.defaultValue;
-    if (account.name === 'voteProgram') {
-      defaultValue = publicKeyValueNode('Vote111111111111111111111111111111111111111');
+const fixedAddresses = {
+  voteProgram: 'Vote111111111111111111111111111111111111111',
+  tokenProgram: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+  instructionsSysvar: 'Sysvar1nstructions1111111111111111111111111',
+};
+const selectionAddresses = {
+  auctionVerifiers: 'FhVPJKzKCFcx4miARcLoLc84jPLGxL6e7FaLv2QCFbzh',
+  slotHashes: 'SysvarS1otHashes111111111111111111111111111',
+};
+
+function accountDefault(instruction, name) {
+  if (Object.hasOwn(fixedAddresses, name)) return publicKeyValueNode(fixedAddresses[name]);
+  if (instruction === 'selectBundleVerifiersV2' && Object.hasOwn(selectionAddresses, name)) {
+    return publicKeyValueNode(selectionAddresses[name]);
+  }
+  if (name === 'configPolicy') return pdaValueNode('configPolicyV2');
+  if (name === 'bundleEscrow' && [
+    'openBundleEscrowV2', 'openBundleEscrowV4', 'openPricedBundleEscrowV4', 'openSmallBundleEscrowV4',
+  ].includes(instruction)) {
+    return pdaValueNode('bundleEscrowV2', pdaSeeds(
+      ['payer', accountValueNode('payer')], ['bundleHash', argumentValueNode('bundleHash')],
+      ['bundleVersion', argumentValueNode('bundleVersion')],
+    ));
+  }
+  if (name === 'bundleVerifierPage' && ['initBundleVerifierPageV2', 'postBundlePricing'].includes(instruction)) {
+    return pdaValueNode('bundleVerifierPageV2', pdaSeeds(
+      ['bundleEscrow', accountValueNode('bundleEscrow')], ['pageIndex', argumentValueNode('pageIndex')],
+    ));
+  }
+  if (name === 'bundleVerificationDispute' && [
+    'disputeBundleVerificationV2', 'authorizeBundleDisputeEvidenceV4',
+  ].includes(instruction)) {
+    return pdaValueNode('bundleVerificationDisputeV2', pdaSeeds(['bundleEscrow', accountValueNode('bundleEscrow')]));
+  }
+  if (name === 'minerBalance' && instruction === 'withdrawFluxEarnings') {
+    return pdaValueNode('minerFluxBalance', pdaSeeds(['miner', accountValueNode('miner')]));
+  }
+}
+
+const instructions = source.program.instructions.map(instruction => {
+  const { name } = instruction;
+  const updated = { ...instruction };
+  updated.arguments = instruction.arguments.flatMap(argument => {
+    if (argument.type.kind === 'definedTypeLinkNode' && argument.type.name === name + 'Args') {
+      return argumentFields.get(argument.type.name).map(field => instructionArgumentNode(field));
     }
-    if (account.name === 'tokenProgram') {
-      defaultValue = publicKeyValueNode('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
-    }
-    if (account.name === 'instructionsSysvar') {
-      defaultValue = publicKeyValueNode('Sysvar1nstructions1111111111111111111111111');
-    }
-    if (instruction.name === 'selectBundleVerifiersV2' && account.name === 'auctionVerifiers') {
-      defaultValue = publicKeyValueNode('FhVPJKzKCFcx4miARcLoLc84jPLGxL6e7FaLv2QCFbzh');
-    }
-    if (instruction.name === 'selectBundleVerifiersV2' && account.name === 'slotHashes') {
-      defaultValue = publicKeyValueNode('SysvarS1otHashes111111111111111111111111111');
-    }
-    if (account.name === 'configPolicy') defaultValue = pdaValueNode('configPolicyV2');
-    if (['openBundleEscrowV2', 'openBundleEscrowV4', 'openPricedBundleEscrowV4', 'openSmallBundleEscrowV4'].includes(instruction.name) && account.name === 'bundleEscrow') {
-      defaultValue = pdaValueNode('bundleEscrowV2', pdaSeeds(
-        ['payer', accountValueNode('payer')],
-        ['bundleHash', argumentValueNode('bundleHash')],
-        ['bundleVersion', argumentValueNode('bundleVersion')],
-      ));
-    }
-    if (['initBundleVerifierPageV2', 'postBundlePricing'].includes(instruction.name) && account.name === 'bundleVerifierPage') {
-      defaultValue = pdaValueNode('bundleVerifierPageV2', pdaSeeds(
-        ['bundleEscrow', accountValueNode('bundleEscrow')],
-        ['pageIndex', argumentValueNode('pageIndex')],
-      ));
-    }
-    if (['disputeBundleVerificationV2', 'authorizeBundleDisputeEvidenceV4'].includes(instruction.name) && account.name === 'bundleVerificationDispute') {
-      defaultValue = pdaValueNode('bundleVerificationDisputeV2', pdaSeeds(
-        ['bundleEscrow', accountValueNode('bundleEscrow')],
-      ));
-    }
-    if (instruction.name === 'withdrawFluxEarnings' && account.name === 'minerBalance') {
-      defaultValue = pdaValueNode('minerFluxBalance', pdaSeeds(['miner', accountValueNode('miner')]));
-    }
-    const accountLink = account.name === 'minerBalance' ? accountLinkNode('minerFluxBalance')
-      : accountPdas[account.name] ? accountLinkNode(accountPdas[account.name]) : account.accountLink;
-    return { ...account, ...(defaultValue ? { defaultValue } : {}), ...(accountLink ? { accountLink } : {}) };
-  }),
-}));
+    return [argument];
+  });
+  const verifierClaim = name === 'claimVerifierLstakeV2';
+  if (verifierClaim || name === 'sealBundlePricing') {
+    updated.remainingAccounts = [instructionRemainingAccountsNode(argumentValueNode('bundleVerifierPages'), {
+      isWritable: verifierClaim, isSigner: false, isOptional: verifierClaim,
+    })];
+  }
+  if (instructionsWithOmittedOptionals.has(name)) updated.optionalAccountStrategy = 'omitted';
+
+  updated.accounts = instruction.accounts.map(account => {
+    const resolved = { ...account };
+    const defaultValue = accountDefault(name, account.name);
+    if (defaultValue) resolved.defaultValue = defaultValue;
+    const layout = account.name === 'minerBalance' ? 'minerFluxBalance' : accountPdas[account.name];
+    if (layout) resolved.accountLink = accountLinkNode(layout);
+    return resolved;
+  });
+  return updated;
+});
 
 const codama = {
   ...source,

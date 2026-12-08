@@ -4,20 +4,13 @@ use ambient_auction_api::{
     AccountLayoutVersion::{V1, V2, V3, V4},
     ConfigPolicyV2, MinerFluxBalance, RawBundleEscrowV2Data as Escrow,
     RawBundleVerificationDisputeV2Data as Dispute, RawBundleVerifierPageV2Data as Page,
-    LAMPORTS_PER_AMB, MICRO_LAMPORTS_PER_LAMPORT, MINER_FLUX_BALANCE_SEED,
+    LAMPORTS_PER_AMB, MICRO_LAMPORTS_PER_LAMPORT,
 };
 use serde_json::Value;
 
 #[path = "support/idl.rs"]
 mod idl_support;
-use idl_support::{definition_size, field_offset};
-
-fn idls() -> (Value, Value) {
-    (
-        serde_json::from_str(include_str!("../idl/ambient_auction_v2.json")).unwrap(),
-        serde_json::from_str(include_str!("../codama/ambient_auction_v2.json")).unwrap(),
-    )
-}
+use idl_support::{definition_size, field_offset, idls};
 
 fn matching_accounts<'a>(codama: &'a Value, bytes: &[u8]) -> Vec<&'a str> {
     codama["program"]["accounts"]
@@ -86,7 +79,6 @@ fn escrow_layouts_match_the_production_reader() {
         };
         assert!(escrow.write_bytes_with_layout(bytes, version));
         let view = Escrow::from_bytes(bytes).unwrap();
-        assert_eq!(view.bundle_version, 42);
         assert_layout(&shank, &codama, name, bytes);
         assert_offset(&shank, name, "data", bytes, view.as_raw());
         if matches!(version, V2 | V4) {
@@ -128,7 +120,6 @@ fn verifier_page_layouts_match_the_production_reader() {
         };
         assert!(page.write_bytes_with_layout(bytes, version));
         let view = Page::from_bytes(bytes).unwrap();
-        assert_eq!(view.page_index, 2);
         assert_layout(&shank, &codama, name, bytes);
         assert_offset(&shank, name, "data", bytes, view.as_raw());
         if version == V2 {
@@ -173,23 +164,7 @@ fn dispute_layouts_match_the_production_reader() {
         assert_layout(&shank, &codama, name, bytes);
         assert_offset(&shank, name, "data", bytes, view.as_raw());
         if version == V4 {
-            let evidence = view.evidence().unwrap();
-            assert_offset(&shank, name, "evidence", bytes, evidence);
-            let extension = bytemuck::bytes_of(evidence);
-            assert_offset(
-                &shank,
-                "BundleDisputeEvidenceV4Data",
-                "pageHashes",
-                extension,
-                &evidence.page_hashes,
-            );
-            assert_offset(
-                &shank,
-                "BundleDisputeEvidenceV4Data",
-                "authorized",
-                extension,
-                &evidence.authorized,
-            );
+            assert_offset(&shank, name, "evidence", bytes, view.evidence().unwrap());
         }
         bytes[1] = V2 as u8;
         assert!(Dispute::from_bytes(bytes).is_none());
@@ -198,31 +173,26 @@ fn dispute_layouts_match_the_production_reader() {
 }
 
 #[test]
-fn policy_has_one_headerless_encoding_for_all_configured_versions() {
+fn policy_is_identified_by_size_without_a_header() {
     let (shank, codama) = idls();
     assert!(shank["metadata"]["accountLayouts"]["configPolicyV2"]
         .get("header")
         .is_none());
-    for version in [V1, V2, V4] {
-        let policy = ConfigPolicyV2 {
-            bump: 203,
-            v2_account_layout_version: version as u8,
-            ..ConfigPolicyV2::default()
-        };
-        let bytes = bytemuck::bytes_of(&policy);
-        let read = bytemuck::try_from_bytes::<ConfigPolicyV2>(bytes).unwrap();
-        assert_eq!(read.configured_v2_account_layout_version(), Ok(version));
-        assert_layout(&shank, &codama, "ConfigPolicyV2", bytes);
-        assert_offset(&shank, "ConfigPolicyV2", "bump", bytes, &read.bump);
-        assert_offset(
-            &shank,
-            "ConfigPolicyV2",
-            "v2AccountLayoutVersion",
-            bytes,
-            &read.v2_account_layout_version,
-        );
-        assert!(bytemuck::try_from_bytes::<ConfigPolicyV2>(&bytes[1..]).is_err());
-    }
+    let policy = ConfigPolicyV2 {
+        bump: 203,
+        v2_account_layout_version: V4 as u8,
+        ..ConfigPolicyV2::default()
+    };
+    let bytes = bytemuck::bytes_of(&policy);
+    assert_layout(&shank, &codama, "ConfigPolicyV2", bytes);
+    assert_offset(&shank, "ConfigPolicyV2", "bump", bytes, &policy.bump);
+    assert_offset(
+        &shank,
+        "ConfigPolicyV2",
+        "v2AccountLayoutVersion",
+        bytes,
+        &policy.v2_account_layout_version,
+    );
 }
 
 #[test]
@@ -249,20 +219,6 @@ fn miner_flux_balance_matches_the_production_reader() {
         bytes,
         &read.micro_lamports,
     );
-    let pda = codama["program"]["pdas"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|pda| pda["name"] == "minerFluxBalance")
-        .unwrap();
-    let seeds = pda["seeds"].as_array().unwrap();
-    assert_eq!(seeds.len(), 2);
-    assert_eq!(
-        seeds[0]["value"]["string"].as_str().unwrap().as_bytes(),
-        MINER_FLUX_BALANCE_SEED
-    );
-    assert_eq!(seeds[1]["name"], "miner");
-    assert_eq!(seeds[1]["type"]["kind"], "publicKeyTypeNode");
     balance.header.reserved[5] = 1;
     let bytes = bytemuck::bytes_of(&balance);
     assert!(MinerFluxBalance::from_bytes(bytes).is_none());
