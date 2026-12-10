@@ -169,6 +169,22 @@ pub enum AuctionError {
     InvalidVerifierSelectionAccounts = 80,
     /// Too few eligible verifiers remain for the full committee.
     InsufficientEligibleVerifiers = 81,
+    /// The account status after execution does not match the expected status.
+    PostconditionStatusTransition = 9000,
+    /// The account owner, size, or data layout after execution is invalid.
+    PostconditionAccountShape = 9001,
+    /// The lamport balance changed by an unexpected amount.
+    PostconditionLamportDelta = 9002,
+    /// The account balance after execution is below its required minimum.
+    PostconditionRentFloor = 9003,
+    /// The escrow balance after execution cannot cover rent and outstanding payouts.
+    PostconditionEscrowSolvency = 9004,
+    /// The account data does not record the expected instruction result.
+    PostconditionRecordedEffect = 9005,
+    /// The token mint or token account after execution does not match the expected result.
+    PostconditionTokenDelta = 9006,
+    /// The instruction did not create or close the account as expected.
+    PostconditionAccountLifecycle = 9007,
 }
 
 impl Display for AuctionError {
@@ -270,6 +286,14 @@ impl AuctionError {
             Self::VerifierSelectionPending => "VerifierSelectionPending",
             Self::InvalidVerifierSelectionAccounts => "InvalidVerifierSelectionAccounts",
             Self::InsufficientEligibleVerifiers => "InsufficientEligibleVerifiers",
+            Self::PostconditionStatusTransition => "PostconditionStatusTransition",
+            Self::PostconditionAccountShape => "PostconditionAccountShape",
+            Self::PostconditionLamportDelta => "PostconditionLamportDelta",
+            Self::PostconditionRentFloor => "PostconditionRentFloor",
+            Self::PostconditionEscrowSolvency => "PostconditionEscrowSolvency",
+            Self::PostconditionRecordedEffect => "PostconditionRecordedEffect",
+            Self::PostconditionTokenDelta => "PostconditionTokenDelta",
+            Self::PostconditionAccountLifecycle => "PostconditionAccountLifecycle",
         }
     }
 
@@ -373,6 +397,20 @@ impl AuctionError {
             Self::VerifierSelectionPending => "Verifier selection is pending",
             Self::InvalidVerifierSelectionAccounts => "Verifier selection account list is invalid",
             Self::InsufficientEligibleVerifiers => "Insufficient eligible verifiers",
+            Self::PostconditionStatusTransition => {
+                "Account status does not match the expected status"
+            }
+            Self::PostconditionAccountShape => "Account owner, size, or data layout is invalid",
+            Self::PostconditionLamportDelta => "Lamport balance changed by an unexpected amount",
+            Self::PostconditionRentFloor => "Account balance is below the required minimum",
+            Self::PostconditionEscrowSolvency => "Escrow cannot cover rent and outstanding payouts",
+            Self::PostconditionRecordedEffect => "Account data does not record the expected result",
+            Self::PostconditionTokenDelta => {
+                "Token mint or account does not match the expected result"
+            }
+            Self::PostconditionAccountLifecycle => {
+                "Instruction did not create or close the account as expected"
+            }
         }
     }
 
