@@ -1,0 +1,11 @@
+[package]
+name = "ambient-auction-v2-idl-smoke"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[features]
+fetch = []
+
+[dependencies]
+num-traits = "^0.2"

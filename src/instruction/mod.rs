@@ -191,6 +191,7 @@ impl_instruction_data!(
     RevealBidArgs => RevealBid,
     CloseRequestArgs => CloseRequest,
     AppendDataArgs => AppendData,
+    InitConfigArgs => InitConfig,
     OpenBundleEscrowV2Args => OpenBundleEscrowV2,
     OpenBundleEscrowV4Args => OpenBundleEscrowV4,
     CloseBundleVerifierPageV4Args => CloseBundleVerifierPageV4,
@@ -224,5 +225,3 @@ impl_instruction_data!(
     OpenSmallBundleEscrowV4Args => OpenSmallBundleEscrowV4,
     CommitSmallAuctionSettlementV4Args => CommitSmallAuctionSettlementV4,
 );
-
-impl_instruction_data!(InitConfigArgs => InitConfig);

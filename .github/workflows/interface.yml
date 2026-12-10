@@ -37,3 +37,31 @@ jobs:
             | length == 1 and (.[0].source == null) and (.[0].manifest_path == $manifest)
           ' "$RUNNER_TEMP/interface-metadata.json"
           cargo +1.98.1 test --locked --all-targets --all-features --config "$api_patch"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ambient-xyz/auction-client
+          ref: 582cfa5664497ef2cd1e6b79d854344a499f17ba
+          path: client
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26.13.1'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13.18'
+      - name: Install the IDL tools
+        working-directory: api
+        run: |
+          npm install --global pnpm@11.19.0
+          pnpm install --frozen-lockfile
+          python -m pip install --only-binary=:all: --no-deps -r tools/idl/requirements.txt
+      - name: Check the auction IDL against Rust and its generated clients
+        working-directory: api
+        env:
+          RUSTUP_TOOLCHAIN: 1.98.1
+          AUCTION_CLIENT_DIR: ${{ github.workspace }}/client
+        run: |
+          pnpm idl:check
+          cargo test --locked --all-targets --all-features
+          pnpm idl:renderers
+          pnpm idl:test-python
