@@ -144,6 +144,48 @@ impl<'a> BundleVerifierPageV2Ref<'a> {
         }
         bytemuck::try_from_bytes(self.tail).ok()
     }
+
+    fn canonical_hash_tail(&self) -> Option<&'a [u8]> {
+        match self.header.layout()?.version {
+            AccountLayoutVersion::V4 => self
+                .tail
+                .get(..std::mem::size_of::<[u64; MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES]>()),
+            AccountLayoutVersion::V1 | AccountLayoutVersion::V2 | AccountLayoutVersion::V3 => {
+                Some(self.tail)
+            }
+            AccountLayoutVersion::LegacyV0 => None,
+        }
+    }
+
+    /// Canonical byte slices hashed for a proposed verifier-page update before writing it.
+    pub fn proposed_hash_parts<'b>(
+        &self,
+        raw: &'b RawBundleVerifierPageV2Data,
+        input_tokens: Option<&'b [u64; MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES]>,
+    ) -> Option<[&'b [u8]; 3]>
+    where
+        'a: 'b,
+    {
+        let existing_tail = self.canonical_hash_tail()?;
+        let tail = match input_tokens {
+            Some(tokens) => {
+                let version = self.header.layout()?.version;
+                let token_bytes = bytemuck::bytes_of(tokens);
+                if !matches!(version, AccountLayoutVersion::V3 | AccountLayoutVersion::V4)
+                    || existing_tail.len() != token_bytes.len()
+                {
+                    return None;
+                }
+                token_bytes
+            }
+            None => existing_tail,
+        };
+        Some([
+            bytemuck::bytes_of(self.header),
+            bytemuck::bytes_of(raw),
+            tail,
+        ])
+    }
 }
 
 impl Deref for BundleVerifierPageV2Ref<'_> {
@@ -388,10 +430,6 @@ impl RawBundleVerifierPageV2Data {
 /// the signed finalization message already binds the escrow lifecycle.
 pub fn bundle_verifier_page_hash_bytes(bytes: &[u8]) -> Option<&[u8]> {
     let page = BundleVerifierPageV2::from_bytes(bytes)?;
-    Some(if page.layout().version == AccountLayoutVersion::V4 {
-        &bytes[..BundleVerifierPageV2::LEN_V1
-            + std::mem::size_of::<[u64; MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES]>()]
-    } else {
-        bytes
-    })
+    let tail = page.canonical_hash_tail()?;
+    bytes.get(..BundleVerifierPageV2::LEN_V1.checked_add(tail.len())?)
 }

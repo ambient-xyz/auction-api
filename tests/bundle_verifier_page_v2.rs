@@ -1,7 +1,8 @@
 use ambient_auction_api::{
-    AccountDiscriminator, AccountHeaderV1, AccountLayoutVersion, BundleJobPricingV4,
-    BundleVerifierPageLifecycleV4Data, BundleVerifierPagePricingV4Data, BundleVerifierPageV2,
-    BundleVerifierPageV2Entry, Pubkey, VerificationVerdictV2, MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES,
+    bundle_verifier_page_hash_bytes, AccountDiscriminator, AccountHeaderV1, AccountLayoutVersion,
+    BundleJobPricingV4, BundleVerifierPageLifecycleV4Data, BundleVerifierPagePricingV4Data,
+    BundleVerifierPageV2, BundleVerifierPageV2Entry, Pubkey, VerificationVerdictV2,
+    MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES,
 };
 use bytemuck::Zeroable;
 use memoffset::offset_of;
@@ -191,4 +192,100 @@ fn bundle_verifier_page_v4_round_trips_lifecycle_and_pricing() {
         state.pricing().unwrap().pricing_entries[2..],
         [BundleJobPricingV4::default(); MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES - 2]
     );
+}
+
+#[test]
+fn proposed_hash_parts_match_written_canonical_bytes() {
+    let escrow = Pubkey::from([7u8; 32]);
+    let mut entries = [BundleVerifierPageV2Entry::default(); MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES];
+    entries[0] = BundleVerifierPageV2Entry {
+        job_id: Pubkey::from([3u8; 32]),
+        posted_output_tokens: 12,
+        accepted_output_tokens: 12,
+        verdict: VerificationVerdictV2::Verified,
+        ..Default::default()
+    };
+    let initial_tokens = [10, 20, 0, 0, 0, 0];
+    let updated_tokens = [42, 0, 0, 0, 0, 0];
+
+    for (version, len, supports_tokens) in [
+        (
+            AccountLayoutVersion::V1,
+            BundleVerifierPageV2::LEN_V1,
+            false,
+        ),
+        (
+            AccountLayoutVersion::V2,
+            BundleVerifierPageV2::LEN_V2,
+            false,
+        ),
+        (AccountLayoutVersion::V3, BundleVerifierPageV2::LEN_V3, true),
+        (
+            AccountLayoutVersion::V4,
+            BundleVerifierPageV2::LEN_V4_ORIGINAL,
+            true,
+        ),
+        (AccountLayoutVersion::V4, BundleVerifierPageV2::LEN_V4, true),
+    ] {
+        let mut initial_bytes = vec![0u8; len];
+        let initial_page = BundleVerifierPageV2 {
+            bundle_escrow: escrow,
+            page_index: 0,
+            ..Default::default()
+        };
+        assert!(initial_page.write_bytes_with_layout(&mut initial_bytes, version));
+        {
+            let mut view = BundleVerifierPageV2::from_bytes_mut(&mut initial_bytes).unwrap();
+            if let Some(small) = view.small_v3_mut() {
+                small.input_tokens = initial_tokens;
+            }
+            if let Some(lifecycle) = view.lifecycle_mut() {
+                lifecycle.input_tokens = initial_tokens;
+                lifecycle.funder = [9u8; 32].into();
+                lifecycle.settlement_deadline_slot = 55;
+            }
+            if let Some(pricing) = view.pricing_mut() {
+                pricing.pricing_entry_count = 1;
+            }
+            if let Some(flux) = view.flux_pricing_mut() {
+                flux.job_bitmap = 1;
+            }
+        }
+
+        let page_ref = BundleVerifierPageV2::from_bytes(&initial_bytes).unwrap();
+        let mut candidate = *page_ref.as_raw();
+        assert!(candidate.write_entries(escrow, 0, 1, entries));
+
+        for candidate_tokens in [None, Some(&updated_tokens)] {
+            if candidate_tokens.is_some() && !supports_tokens {
+                assert_eq!(
+                    page_ref.proposed_hash_parts(&candidate, candidate_tokens),
+                    None
+                );
+                continue;
+            }
+
+            let mut written_bytes = initial_bytes.clone();
+            {
+                let mut written = BundleVerifierPageV2::from_bytes_mut(&mut written_bytes).unwrap();
+                assert!(written.write_entries(escrow, 0, 1, entries));
+                if let Some(&tokens) = candidate_tokens {
+                    if let Some(small) = written.small_v3_mut() {
+                        small.input_tokens = tokens;
+                    }
+                    if let Some(lifecycle) = written.lifecycle_mut() {
+                        lifecycle.input_tokens = tokens;
+                    }
+                }
+            }
+
+            let parts = page_ref
+                .proposed_hash_parts(&candidate, candidate_tokens)
+                .unwrap();
+            assert_eq!(
+                parts.concat(),
+                bundle_verifier_page_hash_bytes(&written_bytes).unwrap()
+            );
+        }
+    }
 }
