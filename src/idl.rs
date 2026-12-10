@@ -130,6 +130,7 @@ pub enum AuctionV2Instruction {
     #[account(1, name = "bundle_escrow", mut)]
     #[account(2, name = "config_policy", mut)]
     #[account(3, name = "system_program")]
+    #[account(4, name = "refund_recipient", mut, optional)]
     OpenPricedBundleEscrowV4(OpenPricedBundleEscrowV4Args) = 30,
 
     #[account(0, name = "coordinator", sig)]
@@ -161,13 +162,22 @@ pub enum AuctionV2Instruction {
     #[account(0, name = "payer", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
     #[account(2, name = "miner_balance", mut)]
-    #[account(3, name = "requester_refund_recipient", mut)]
+    #[account(3, name = "requester_refund_recipient", mut, optional)]
     #[account(4, name = "system_program")]
     ClaimFluxEarnings = 41,
 
     #[account(0, name = "miner", mut, sig)]
     #[account(1, name = "miner_balance", mut)]
     WithdrawFluxEarnings = 42,
+
+    #[account(0, name = "bundle_escrow", mut)]
+    #[account(1, name = "requester_refund_recipient", mut)]
+    ClaimBundleRefund = 43,
+
+    #[account(0, name = "bundle_verification_dispute", mut)]
+    #[account(1, name = "bond_refund_recipient", mut, optional)]
+    #[account(2, name = "incinerator", mut)]
+    ClaimDisputeBond = 44,
 }
 
 #[derive(borsh::BorshSerialize, ShankType)]
@@ -319,6 +329,13 @@ pub struct DisputeBundleVerificationV2Args {
     pub kind: u8,
     #[padding]
     pub reserved: [u8; 7],
+}
+
+#[derive(borsh::BorshSerialize, ShankType)]
+#[repr(C)]
+pub struct DisputeBundleVerificationV2RoundArgs {
+    pub dispute: DisputeBundleVerificationV2Args,
+    pub round: u32,
 }
 
 #[derive(borsh::BorshSerialize, ShankType)]
@@ -530,7 +547,7 @@ pub struct RawBundleEscrowV2Data {
     pub verifier_reward_claimed_bitmap: u8,
     pub quorum_verifier_bitmap: u8,
     pub verifier_page_count: u8,
-    /// The first two bytes encode the paid dispute bond rate in basis points.
+    /// Bytes 0..2 are the little-endian dispute bond rate in basis points. Byte 2 marks an unpaid ordinary award.
     pub reserved1: [u8; 4],
     pub verifier_reward_remaining: [u64; 3],
 }
@@ -588,7 +605,7 @@ pub struct BundleEscrowV3 {
 pub struct BundleEscrowLifecycleV4Data {
     pub expected_page_count: u8,
     pub allocated_page_bitmap: u8,
-    #[padding]
+    /// The last four bytes hold the current little-endian dispute round.
     pub reserved: [u8; 6],
     pub small_credit_mint: Pubkey,
     pub small_credit_amount: u64,
@@ -751,7 +768,7 @@ pub struct BundleDisputeEvidenceV4Data {
     pub verification_hash: [u8; 32],
     pub page_hashes: [PageHashV4; 3],
     pub authorized: u8,
-    #[padding]
+    /// Byte 0 is the bond disposition (0 pending, 1 refundable, 2 forfeited, 3 burned). Bytes 1..5 are the little-endian round.
     pub reserved: [u8; 7],
 }
 
@@ -785,7 +802,7 @@ pub struct ConfigPolicyV2 {
     pub service_authorities: [Pubkey; 16],
     pub v2_verifiers_per_auction: u8,
     pub v2_verifier_quorum: u8,
-    /// The first two bytes encode the paid dispute bond rate in basis points.
+    /// Bytes 0..2 are the little-endian dispute bond rate in basis points. Byte 2 marks an unpaid ordinary award.
     pub reserved1: [u8; 6],
     pub tier_configs: [RequestTierConfigV2; 5],
     pub missed_verification_dispute_window_slots: u64,

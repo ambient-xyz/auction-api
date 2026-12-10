@@ -110,6 +110,8 @@ fn display_bundle_escrow_v2(buffer: Vec<u8>) -> Result<(), String> {
             "pages": data.lifecycle(),
             "pricing": data.pricing(),
             "flux_award": data.flux_award(),
+            "ordinary_payout_pending": data.ordinary_payout_pending(),
+            "dispute_round": data.lifecycle().map(|lifecycle| lifecycle.dispute_round()),
         }))
         .unwrap()
     );

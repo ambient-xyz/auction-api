@@ -283,7 +283,16 @@ fn flux_claim_withdraw_and_fixed_job_pricing() {
 
     assert_parsed(
         (ClaimFluxEarningsArgs {}).to_bytes(),
-        5,
+        4,
+        &[1, 2, 3, 5],
+        json!({"type": "claim_flux_earnings", "info": {
+            "payer": key(1), "bundle_escrow": key(2), "miner_balance": key(3),
+            "system_program": key(5),
+        }}),
+    );
+    assert_parsed(
+        (ClaimFluxEarningsArgs {}).to_bytes(),
+        4,
         &[1, 2, 3, 4, 5],
         json!({"type": "claim_flux_earnings", "info": {
             "payer": key(1), "bundle_escrow": key(2), "miner_balance": key(3),
@@ -314,6 +323,61 @@ fn flux_claim_withdraw_and_fixed_job_pricing() {
             "flux_award_lamports": 22, "flux_award_micro_lamports": 48_000,
         })
     );
+}
+
+#[test]
+fn independent_refunds_and_explicit_dispute_round() {
+    use ambient_auction_api::{
+        ClaimBundleRefundArgs, ClaimDisputeBondArgs, DisputeBundleVerificationV2RoundArgs,
+    };
+
+    let refund = ClaimBundleRefundArgs {}.to_bytes();
+    assert_eq!(refund, [43]);
+    assert_parsed(
+        refund,
+        2,
+        &[2, 3],
+        json!({
+            "type": "claim_bundle_refund", "info": {
+                "bundle_escrow": key(2), "requester_refund_recipient": key(3),
+            }
+        }),
+    );
+    let bond = ClaimDisputeBondArgs {}.to_bytes();
+    assert_eq!(bond, [44]);
+    assert_parsed(
+        bond.clone(),
+        2,
+        &[2, 1],
+        json!({"type":"claim_dispute_bond","info":{"bundle_verification_dispute":key(2), "incinerator":key(1)}}),
+    );
+    assert_parsed(
+        bond,
+        2,
+        &[2, 3, 1],
+        json!({
+            "type": "claim_dispute_bond", "info": {
+                "bundle_verification_dispute": key(2), "bond_refund_recipient": key(3), "incinerator": key(1),
+            }
+        }),
+    );
+    let args = DisputeBundleVerificationV2Args {
+        kind: BundleVerificationDisputeV2Kind::PaidVerdictDispute,
+        _reserved: [7; 7],
+    };
+    let accounts = [[0; 32]; 6];
+    let old = parse_instruction(&args.to_bytes(), &accounts).unwrap();
+    assert!(old.info.get("dispute_round").is_none());
+    let extended = DisputeBundleVerificationV2RoundArgs {
+        dispute: args,
+        round: 301,
+    }
+    .to_bytes();
+    assert_eq!(&extended[..9], args.to_bytes());
+    assert_eq!(&extended[9..], 301u32.to_le_bytes());
+    let new = parse_instruction(&extended, &accounts).unwrap();
+    assert_eq!(new.info["dispute_round"], 301);
+    assert_eq!(new.info["kind"], old.info["kind"]);
 }
 
 #[test]

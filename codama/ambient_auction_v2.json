@@ -3540,7 +3540,10 @@
       {
         "kind": "instructionNode",
         "name": "openPricedBundleEscrowV4",
-        "optionalAccountStrategy": "programId",
+        "docs": [
+          "Append the recorded refund recipient when it differs from the payer."
+        ],
+        "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
@@ -3617,6 +3620,13 @@
               "publicKey": "11111111111111111111111111111111",
               "identifier": "splSystem"
             }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "refundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true
           }
         ],
         "arguments": [
@@ -4300,9 +4310,9 @@
         "kind": "instructionNode",
         "name": "claimFluxEarnings",
         "docs": [
-          "Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new."
+          "A signing payer credits the winning miner’s ordinary and exact Flux earnings and funds any new balance account. Omit the refund wallet for an independent credit."
         ],
-        "optionalAccountStrategy": "programId",
+        "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
@@ -4337,7 +4347,7 @@
             "name": "requesterRefundRecipient",
             "isWritable": true,
             "isSigner": false,
-            "isOptional": false
+            "isOptional": true
           },
           {
             "kind": "instructionAccountNode",
@@ -4433,6 +4443,111 @@
             "defaultValue": {
               "kind": "numberValueNode",
               "number": 42
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "claimBundleRefund",
+        "docs": [
+          "Collect the terminal escrow’s available refund. A later miner credit can free a rounding lamport for another claim."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "requesterRefundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 43
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "claimDisputeBond",
+        "docs": [
+          "Use the recorded recipient to collect a refundable bond and rent, or rent after forfeiture. Omit the recipient to burn a forfeited bond and leave the rent for later."
+        ],
+        "optionalAccountStrategy": "omitted",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerificationDispute",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bondRefundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "incinerator",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "1nc1nerator11111111111111111111111111111111"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 44
             }
           }
         ],
@@ -4766,6 +4881,61 @@
               "type": {
                 "kind": "definedTypeLinkNode",
                 "name": "requestTierConfigV2"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "disputeBundleVerificationV2Args",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "kind",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 7,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "disputeBundleVerificationV2RoundArgs",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "dispute",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "disputeBundleVerificationV2Args"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "round",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
               }
             }
           ]
@@ -7510,6 +7680,39 @@
             "name": "bundleEscrow",
             "type": {
               "kind": "publicKeyTypeNode"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "pdaNode",
+        "name": "bundleVerificationDisputeRound",
+        "seeds": [
+          {
+            "kind": "constantPdaSeedNode",
+            "type": {
+              "kind": "stringTypeNode",
+              "encoding": "utf8"
+            },
+            "value": {
+              "kind": "stringValueNode",
+              "string": "bundle_verification_dispute_v2"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "bundleEscrow",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "round",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u32",
+              "endian": "le"
             }
           }
         ]

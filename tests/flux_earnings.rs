@@ -141,3 +141,12 @@ fn zero_and_nonzero_flux_remainders_have_distinct_signed_messages() {
     assert_eq!(args.with_flux_remainder(0).flux_remainder(), Some(Some(0)));
     assert_eq!(args.with_flux_remainder(1_000_000).flux_remainder(), None);
 }
+
+#[test]
+fn dispute_round_uses_the_last_four_lifecycle_bytes() {
+    let mut lifecycle = ambient_auction_api::BundleEscrowLifecycleV4Data::default();
+    bytemuck::bytes_of_mut(&mut lifecycle)[2] = 1; // Existing replay-lane flag on replay-enabled programs.
+    lifecycle.set_dispute_round(0x01020304);
+    assert_eq!(&bytemuck::bytes_of(&lifecycle)[2..8], &[1, 0, 4, 3, 2, 1]);
+    assert_eq!(lifecycle.dispute_round(), 0x01020304);
+}

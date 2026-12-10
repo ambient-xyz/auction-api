@@ -1841,6 +1841,12 @@
           "isMut": false,
           "isSigner": false,
           "name": "systemProgram"
+        },
+        {
+          "isMut": true,
+          "isOptional": true,
+          "isSigner": false,
+          "name": "refundRecipient"
         }
       ],
       "args": [
@@ -1855,7 +1861,10 @@
         "type": "u8",
         "value": 30
       },
-      "name": "OpenPricedBundleEscrowV4"
+      "name": "OpenPricedBundleEscrowV4",
+      "docs": [
+        "Append the recorded refund recipient when it differs from the payer."
+      ]
     },
     {
       "accounts": [
@@ -2047,6 +2056,7 @@
         },
         {
           "isMut": true,
+          "isOptional": true,
           "isSigner": false,
           "name": "requesterRefundRecipient"
         },
@@ -2063,7 +2073,7 @@
       },
       "name": "ClaimFluxEarnings",
       "docs": [
-        "Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new."
+        "A signing payer credits the winning miner’s ordinary and exact Flux earnings and funds any new balance account. Omit the refund wallet for an independent credit."
       ]
     },
     {
@@ -2087,6 +2097,58 @@
       "name": "WithdrawFluxEarnings",
       "docs": [
         "The miner signs to withdraw whole lamports from its balance. Any fraction stays in the balance."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleEscrow"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "requesterRefundRecipient"
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 43
+      },
+      "name": "ClaimBundleRefund",
+      "docs": [
+        "Collect the terminal escrow’s available refund. A later miner credit can free a rounding lamport for another claim."
+      ]
+    },
+    {
+      "accounts": [
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "bundleVerificationDispute"
+        },
+        {
+          "isMut": true,
+          "isOptional": true,
+          "isSigner": false,
+          "name": "bondRefundRecipient"
+        },
+        {
+          "isMut": true,
+          "isSigner": false,
+          "name": "incinerator"
+        }
+      ],
+      "args": [],
+      "discriminant": {
+        "type": "u8",
+        "value": 44
+      },
+      "name": "ClaimDisputeBond",
+      "docs": [
+        "Use the recorded recipient to collect a refundable bond and rent, or rent after forfeiture. Omit the recipient to burn a forfeited bond and leave the rent for later."
       ]
     }
   ],
@@ -2209,6 +2271,9 @@
     },
     "address": "Auction111111111111111111111111111111111111",
     "alternateArguments": {
+      "DisputeBundleVerificationV2": [
+        "DisputeBundleVerificationV2RoundArgs"
+      ],
       "InitConfigPolicyV2": [
         "InitConfigPolicySmallV3Args"
       ],
@@ -2322,6 +2387,14 @@
         "seeds": [
           "bundle_verification_dispute_v2",
           "bundle_escrow"
+        ]
+      },
+      {
+        "name": "bundleVerificationDisputeRound",
+        "seeds": [
+          "bundle_verification_dispute_v2",
+          "bundle_escrow",
+          "round_le"
         ]
       },
       {
@@ -2864,6 +2937,24 @@
                 7
               ]
             }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "DisputeBundleVerificationV2RoundArgs",
+      "type": {
+        "fields": [
+          {
+            "name": "dispute",
+            "type": {
+              "defined": "DisputeBundleVerificationV2Args"
+            }
+          },
+          {
+            "name": "round",
+            "type": "u32"
           }
         ],
         "kind": "struct"
@@ -3752,9 +3843,6 @@
             "type": "u8"
           },
           {
-            "attrs": [
-              "padding"
-            ],
             "name": "reserved",
             "type": {
               "array": [
@@ -4065,9 +4153,6 @@
             "type": "u8"
           },
           {
-            "attrs": [
-              "padding"
-            ],
             "name": "reserved",
             "type": {
               "array": [

@@ -390,9 +390,12 @@ fn assert_fixed_accounts(
         (&shank["instructions"], "isMut"),
         (&codama["program"]["instructions"], "isWritable"),
     ] {
-        let accounts = instruction(instructions, name)["accounts"]
+        let accounts: Vec<_> = instruction(instructions, name)["accounts"]
             .as_array()
-            .unwrap();
+            .unwrap()
+            .iter()
+            .filter(|account| account["isOptional"] != true)
+            .collect();
         assert_eq!(accounts.len(), expected.len(), "{name}");
         for (account, &(field, (signer, writable))) in accounts.iter().zip(expected) {
             let name_matches = account["name"]
@@ -526,13 +529,10 @@ fn fixed_accounts_match_rust_order_and_permissions() {
         }
     );
     check!(
-        ClaimFluxEarnings,
-        ClaimFluxEarningsAccounts {
-            payer: SIGN_WRITE,
+        ClaimBundleRefund,
+        ClaimBundleRefundAccounts {
             bundle_escrow: WRITE,
-            miner_balance: WRITE,
             requester_refund_recipient: WRITE,
-            system_program: READ,
         }
     );
     check!(
@@ -562,6 +562,7 @@ fn fixed_accounts_match_rust_order_and_permissions() {
 fn optional_accounts_form_an_ordered_trailing_group() {
     let (shank, codama) = idls();
     for (name, tail) in [
+        ("OpenPricedBundleEscrowV4", &[("refundRecipient", true)][..]),
         (
             "CommitAuctionSettlementV2",
             &[("auctionVerifiers", false), ("slotHashes", false)][..],
@@ -598,6 +599,54 @@ fn optional_accounts_form_an_ordered_trailing_group() {
                 assert_eq!(account["isOptional"], true);
                 assert_eq!(account["isSigner"], false);
                 assert_eq!(account[writable], is_writable);
+            }
+        }
+    }
+}
+
+#[test]
+fn independent_claims_can_omit_the_wallet_in_front_of_a_required_account() {
+    let (shank, codama) = idls();
+    for (name, fields, wallet) in [
+        (
+            "ClaimFluxEarnings",
+            &[
+                "payer",
+                "bundleEscrow",
+                "minerBalance",
+                "requesterRefundRecipient",
+                "systemProgram",
+            ][..],
+            "requesterRefundRecipient",
+        ),
+        (
+            "ClaimDisputeBond",
+            &[
+                "bundleVerificationDispute",
+                "bondRefundRecipient",
+                "incinerator",
+            ][..],
+            "bondRefundRecipient",
+        ),
+    ] {
+        assert_eq!(
+            instruction(&codama["program"]["instructions"], name)["optionalAccountStrategy"],
+            "omitted"
+        );
+        for (table, writable) in [
+            (&shank["instructions"], "isMut"),
+            (&codama["program"]["instructions"], "isWritable"),
+        ] {
+            let accounts = instruction(table, name)["accounts"].as_array().unwrap();
+            assert_eq!(accounts.len(), fields.len());
+            for (account, &field) in accounts.iter().zip(fields) {
+                assert_eq!(account["name"], field);
+                assert_eq!(
+                    account["isOptional"].as_bool().unwrap_or(false),
+                    field == wallet
+                );
+                assert_eq!(account["isSigner"], field == "payer");
+                assert_eq!(account[writable], field != "systemProgram");
             }
         }
     }
