@@ -61,6 +61,38 @@ fn shank_and_codama_cover_every_current_instruction() {
 }
 
 #[test]
+fn shank_and_codama_publish_the_postcondition_error_codes() {
+    let (shank, codama) = idls();
+    for code in 9000..=9007 {
+        let error = api::error::AuctionError::try_from_code(code).unwrap();
+        let mut codama_name = error.name().to_owned();
+        codama_name[..1].make_ascii_lowercase();
+        for (format, errors, name, message_key) in [
+            ("Shank", &shank["errors"], error.name(), "msg"),
+            (
+                "Codama",
+                &codama["program"]["errors"],
+                codama_name.as_str(),
+                "message",
+            ),
+        ] {
+            let entry = errors
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|entry| entry["code"] == code)
+                .unwrap_or_else(|| panic!("{format} is missing error {code}"));
+            assert_eq!(entry["name"], name, "{format} name for error {code}");
+            assert_eq!(
+                entry[message_key],
+                error.message(),
+                "{format} message for error {code}"
+            );
+        }
+    }
+}
+
+#[test]
 fn idl_covers_all_rust_payloads_including_shared_tags() {
     let (idl, codama) = idls();
     let codama_types = codama["program"]["definedTypes"].as_array().unwrap();
