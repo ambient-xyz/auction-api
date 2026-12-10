@@ -80,8 +80,7 @@ const seeds = Object.fromEntries(rustConstants
   .filter(([, type]) => type === 'string').map(([name, , value]) => [name, value]));
 const constants = [
   ['PROGRAM_ID', 'publicKey', shank.metadata.address],
-  ['MAX_VERIFIERS_PER_AUCTION', 'u64', 3],
-  ['MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES', 'u64', 6],
+  ...rustConstants.filter(([name]) => name.startsWith('MAX_')),
   ['BUNDLE_ESCROW_V2_ACCOUNT_SIZE', 'u64', accountLayouts.bundleEscrowV2.size],
   ['BUNDLE_VERIFIER_PAGE_V2_ACCOUNT_SIZE', 'u64', accountLayouts.bundleVerifierPageV2.size],
   ['BUNDLE_VERIFICATION_DISPUTE_V2_ACCOUNT_SIZE', 'u64', accountLayouts.bundleVerificationDisputeV2.size],
@@ -91,7 +90,7 @@ const constants = [
   ['ACCOUNT_LAYOUT_VERSION_V2', 'u8', 2],
   ['ACCOUNT_LAYOUT_VERSION_V3', 'u8', 3],
   ['ACCOUNT_LAYOUT_VERSION_V4', 'u8', 4],
-  ...rustConstants,
+  ...rustConstants.filter(([name]) => !name.startsWith('MAX_')),
   ['VERIFICATION_VERDICT_V2_UNSET', 'u8', 0],
   ['VERIFICATION_VERDICT_V2_VERIFIED', 'u8', 1],
   ['VERIFICATION_VERDICT_V2_REJECTED', 'u8', 2],

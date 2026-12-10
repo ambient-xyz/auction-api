@@ -2,7 +2,8 @@ use ambient_auction_api::{
     error::AuctionError, idl::constants::PROGRAM_ID, AccountDiscriminator, AccountLayoutVersion,
     ConfigPolicyV2, MinerFluxBalance, RawBundleEscrowV2Data as Escrow,
     RawBundleVerificationDisputeV2Data as Dispute, RawBundleVerifierPageV2Data as Page,
-    LAMPORTS_PER_AMB, MICRO_LAMPORTS_PER_LAMPORT,
+    LAMPORTS_PER_AMB, MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES, MAX_VERIFIERS_PER_AUCTION,
+    MICRO_LAMPORTS_PER_LAMPORT,
 };
 use serde_json::{json, Map, Value};
 use shank_idl::{extract_idl, ParseIdlOpts};
@@ -89,6 +90,8 @@ fn main() {
         }};
     }
     value["constants"] = json!([
+        {"name": "MAX_VERIFIERS_PER_AUCTION", "type": "u64", "value": MAX_VERIFIERS_PER_AUCTION.to_string()},
+        {"name": "MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES", "type": "u64", "value": MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES.to_string()},
         seed!(CONFIG_SEED),
         seed!(CONFIG_POLICY_V2_SEED),
         seed!(BUNDLE_ESCROW_V2_SEED),

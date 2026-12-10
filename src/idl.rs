@@ -822,6 +822,7 @@ pub mod constants {
     pub const BUNDLE_VERIFIER_PAGE_V2_SEED: &str = "bundle_verifier_page_v2";
     pub const BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED: &str = "bundle_dispute_verifier_page_v2";
     pub const BUNDLE_VERIFICATION_DISPUTE_V2_SEED: &str = "bundle_verification_dispute_v2";
-    pub const MAX_VERIFIERS_PER_AUCTION: u64 = 3;
-    pub const MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES: u64 = 6;
+    pub const MAX_VERIFIERS_PER_AUCTION: u64 = crate::MAX_VERIFIERS_PER_AUCTION as u64;
+    pub const MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES: u64 =
+        crate::MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES as u64;
 }
