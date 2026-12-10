@@ -1,4 +1,5 @@
 use super::{AccountLayoutVersion, Pubkey, RequestTier};
+use crate::error::AuctionError;
 use crate::MAX_VERIFIERS_PER_AUCTION;
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "serde")]
@@ -305,5 +306,91 @@ impl ConfigPolicyV2 {
     pub fn set_small_credit_slash_sequence(&mut self, sequence: u64) {
         self.small_credit_slash_sequence = sequence;
         self._reserved_small_credit_slash_sequence.fill(0);
+    }
+
+    /// Checks the policy for the required account layout and available slot history.
+    pub fn validate(
+        &self,
+        required_layout: AccountLayoutVersion,
+        max_slot_history_entries: u64,
+    ) -> Result<(), AuctionError> {
+        // Service signers must never control the policy that grants their privileges.
+        if self
+            .admin_authorities
+            .iter()
+            .any(|admin| *admin != Pubkey::default() && self.service_authorities.contains(admin))
+        {
+            return Err(AuctionError::InvalidConfigPolicyV2Args);
+        }
+
+        if self.configured_v2_account_layout_version() != Ok(required_layout) {
+            return Err(AuctionError::InvalidAccountLayoutVersion);
+        }
+
+        let verifier_count = usize::from(self.v2_verifiers_per_auction);
+        if !(1..=MAX_VERIFIERS_PER_AUCTION).contains(&verifier_count) {
+            return Err(AuctionError::InvalidVerifierCount);
+        }
+
+        let verifier_quorum = usize::from(self.v2_verifier_quorum);
+        if !(1..=verifier_count).contains(&verifier_quorum) || verifier_quorum > 2 {
+            return Err(AuctionError::InvalidVerifierQuorum);
+        }
+
+        if !self.small_credit_settings_word_is_canonical()
+            || !self.small_credit_settings().validate()
+            || !self.small_credit_slash_sequence_word_is_canonical()
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if self.max_auction_credits_per_update == 0 {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+
+        if self
+            .tier_configs
+            .iter()
+            .any(|tier_config| !tier_config.validate())
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if self.tier_configs.iter().any(|tier_config| {
+            tier_config
+                .settlement_window_slots
+                .checked_add(tier_config.result_window_slots)
+                .is_none_or(|window| window > max_slot_history_entries)
+        }) {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+
+        let dispute_window = self.dispute_verification_window_slots;
+        let missed_window = self.missed_verification_dispute_window_slots;
+        let paid_window = self.paid_verification_dispute_window_slots;
+        let paid_bond = self.paid_verification_dispute_bond_lamports;
+        if missed_window > u64::from(u32::MAX)
+            || dispute_window > u64::from(u32::MAX)
+            || paid_window > u64::from(u32::MAX)
+            || dispute_window > max_slot_history_entries
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if (missed_window != 0 || paid_window != 0) && dispute_window == 0 {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if paid_window != 0 && paid_bond == 0 {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        let dispute_timeline = dispute_window
+            .checked_add(missed_window.max(paid_window))
+            .ok_or(AuctionError::InvalidTierConfig)?;
+        if self
+            .tier_configs
+            .iter()
+            .any(|tier_config| dispute_timeline > tier_config.claim_window_slots)
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+
+        Ok(())
     }
 }

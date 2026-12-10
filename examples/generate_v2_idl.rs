@@ -99,8 +99,14 @@ fn main() {
         {"name": "LAMPORTS_PER_AMB", "type": "u64", "value": LAMPORTS_PER_AMB.to_string()},
         {"name": "MICRO_LAMPORTS_PER_LAMPORT", "type": "u32", "value": MICRO_LAMPORTS_PER_LAMPORT.to_string()},
     ]);
-    value["errors"] = (0..)
-        .map_while(|code| AuctionError::try_from_code(code).ok())
+    // Each group uses consecutive codes, with a gap between groups.
+    let error_groups = [
+        AuctionError::Unknown,
+        AuctionError::PostconditionStatusTransition,
+    ];
+    value["errors"] = error_groups
+        .into_iter()
+        .flat_map(|first| (first.code()..).map_while(|code| AuctionError::try_from_code(code).ok()))
         .map(|error| {
             serde_json::json!({
                 "code": error.code(),

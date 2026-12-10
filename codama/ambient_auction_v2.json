@@ -7042,6 +7042,78 @@
         "docs": [
           "InsufficientEligibleVerifiers: Insufficient eligible verifiers"
         ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionStatusTransition",
+        "code": 9000,
+        "message": "Account status does not match the expected status",
+        "docs": [
+          "PostconditionStatusTransition: Account status does not match the expected status"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionAccountShape",
+        "code": 9001,
+        "message": "Account owner, size, or data layout is invalid",
+        "docs": [
+          "PostconditionAccountShape: Account owner, size, or data layout is invalid"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionLamportDelta",
+        "code": 9002,
+        "message": "Lamport balance changed by an unexpected amount",
+        "docs": [
+          "PostconditionLamportDelta: Lamport balance changed by an unexpected amount"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionRentFloor",
+        "code": 9003,
+        "message": "Account balance is below the required minimum",
+        "docs": [
+          "PostconditionRentFloor: Account balance is below the required minimum"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionEscrowSolvency",
+        "code": 9004,
+        "message": "Escrow cannot cover rent and outstanding payouts",
+        "docs": [
+          "PostconditionEscrowSolvency: Escrow cannot cover rent and outstanding payouts"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionRecordedEffect",
+        "code": 9005,
+        "message": "Account data does not record the expected result",
+        "docs": [
+          "PostconditionRecordedEffect: Account data does not record the expected result"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionTokenDelta",
+        "code": 9006,
+        "message": "Token mint or account does not match the expected result",
+        "docs": [
+          "PostconditionTokenDelta: Token mint or account does not match the expected result"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionAccountLifecycle",
+        "code": 9007,
+        "message": "Instruction did not create or close the account as expected",
+        "docs": [
+          "PostconditionAccountLifecycle: Instruction did not create or close the account as expected"
+        ]
       }
     ],
     "constants": [

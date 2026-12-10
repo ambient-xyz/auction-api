@@ -1137,6 +1137,46 @@
       "code": 81,
       "msg": "Insufficient eligible verifiers",
       "name": "InsufficientEligibleVerifiers"
+    },
+    {
+      "code": 9000,
+      "msg": "Account status does not match the expected status",
+      "name": "PostconditionStatusTransition"
+    },
+    {
+      "code": 9001,
+      "msg": "Account owner, size, or data layout is invalid",
+      "name": "PostconditionAccountShape"
+    },
+    {
+      "code": 9002,
+      "msg": "Lamport balance changed by an unexpected amount",
+      "name": "PostconditionLamportDelta"
+    },
+    {
+      "code": 9003,
+      "msg": "Account balance is below the required minimum",
+      "name": "PostconditionRentFloor"
+    },
+    {
+      "code": 9004,
+      "msg": "Escrow cannot cover rent and outstanding payouts",
+      "name": "PostconditionEscrowSolvency"
+    },
+    {
+      "code": 9005,
+      "msg": "Account data does not record the expected result",
+      "name": "PostconditionRecordedEffect"
+    },
+    {
+      "code": 9006,
+      "msg": "Token mint or account does not match the expected result",
+      "name": "PostconditionTokenDelta"
+    },
+    {
+      "code": 9007,
+      "msg": "Instruction did not create or close the account as expected",
+      "name": "PostconditionAccountLifecycle"
     }
   ],
   "instructions": [

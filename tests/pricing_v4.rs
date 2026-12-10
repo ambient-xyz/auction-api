@@ -168,6 +168,9 @@ fn v4_instruction_discriminators_sizes_and_round_trips_are_stable() {
         SealBundlePricingArgs::try_from(&seal_bytes[1..]).unwrap(),
         seal
     );
+    assert!(seal.validate());
+    let nonzero_seal = SealBundlePricingArgs::try_from(&[0, 0, 0, 0, 0, 0, 0, 1][..]).unwrap();
+    assert!(!nonzero_seal.validate());
 
     let commit = CommitAuctionSettlementV3Args {
         auction_hash: [6; 32],
