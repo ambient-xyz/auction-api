@@ -41,3 +41,9 @@ impl<'a, T> InstructionAccounts<'a, T> for SealBundlePricingAccounts<'a, T> {
 pub struct SealBundlePricingArgs {
     pub _reserved: [u8; 8],
 }
+
+impl SealBundlePricingArgs {
+    pub fn validate(&self) -> bool {
+        self._reserved == [0; 8]
+    }
+}

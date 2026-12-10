@@ -1,5 +1,8 @@
 use crate::error::AuctionError;
-use crate::{ConfigPolicyV2Flags, InstructionAccounts, Pubkey, RequestTierConfigV2};
+use crate::{
+    ConfigPolicyV2, ConfigPolicyV2Flags, InstructionAccounts, Pubkey, RequestTier,
+    RequestTierConfigV2,
+};
 use bytemuck::{Pod, Zeroable};
 
 #[derive(Debug, Clone)]
@@ -77,6 +80,61 @@ pub struct SetConfigPolicyV2Args {
 }
 
 impl SetConfigPolicyV2Args {
+    /// Checks the fields this patch requested in the stored policy.
+    /// Only the SmallV3 wire format carries `small_credit_enabled`.
+    pub fn matches_policy(
+        &self,
+        policy: &ConfigPolicyV2,
+        small_credit_enabled: Option<u8>,
+    ) -> bool {
+        match self.patch_kind {
+            ConfigPolicyV2PatchKind::FLAGS => policy.policy_flags == self.policy_flags,
+            ConfigPolicyV2PatchKind::AUTHORITY => {
+                let index = usize::from(self.authority_index);
+                let stored = match self.authority_kind {
+                    ConfigPolicyV2AuthorityKind::ADMIN => policy.admin_authorities.get(index),
+                    ConfigPolicyV2AuthorityKind::SERVICE => policy.service_authorities.get(index),
+                    _ => None,
+                };
+                stored == Some(&self.authority)
+            }
+            ConfigPolicyV2PatchKind::VERIFIER_SETTINGS => {
+                policy.v2_verifiers_per_auction == self.v2_verifiers_per_auction
+                    && policy.v2_verifier_quorum == self.v2_verifier_quorum
+            }
+            ConfigPolicyV2PatchKind::TIER_CONFIG => RequestTier::try_from(self.tier)
+                .is_ok_and(|tier| policy.tier_config(tier) == &self.tier_config),
+            ConfigPolicyV2PatchKind::MAX_AUCTION_CREDITS_PER_UPDATE => {
+                policy.max_auction_credits_per_update == self.max_auction_credits_per_update
+            }
+            ConfigPolicyV2PatchKind::DISPUTE_SETTINGS => {
+                small_credit_enabled.is_none()
+                    && policy.missed_verification_dispute_window_slots
+                        == self.missed_verification_dispute_window_slots
+                    && policy.dispute_verification_window_slots
+                        == self.dispute_verification_window_slots
+                    && policy.paid_verification_dispute_window_slots
+                        == self.paid_verification_dispute_window_slots
+                    && policy.paid_verification_dispute_bond_lamports
+                        == self.paid_verification_dispute_bond_lamports
+            }
+            ConfigPolicyV2PatchKind::PAID_DISPUTE_BOND_RATE => {
+                small_credit_enabled.is_none()
+                    && policy.paid_dispute_bond_bps() == self.paid_dispute_bond_bps()
+            }
+            ConfigPolicyV2PatchKind::SMALL_CREDIT_SETTINGS => {
+                policy.small_credit_settings_word_is_canonical()
+                    && small_credit_enabled == Some(u8::from(policy.small_credit_enabled()))
+                    && policy.small_credit_mint() == self.authority
+            }
+            ConfigPolicyV2PatchKind::SMALL_CREDIT_SLASH_AUTHORITY => {
+                small_credit_enabled.is_some()
+                    && policy.small_credit_slash_authority() == self.authority
+            }
+            _ => false,
+        }
+    }
+
     pub fn paid_dispute_bond_bps(&self) -> u16 {
         u16::from_le_bytes([self._reserved0[1], self._reserved0[2]])
     }
