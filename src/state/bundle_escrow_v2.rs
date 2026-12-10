@@ -133,6 +133,23 @@ impl BundleEscrowLifecycleV4Data {
     pub fn advance_dispute_round(&mut self) {
         self.set_dispute_round(self.dispute_round().wrapping_add(1));
     }
+
+    /// Reads the original pre-replay dispute round stored in the first four reserved bytes.
+    pub fn pre_replay_dispute_round(&self) -> u32 {
+        let [prefix @ .., _, _] = self._reserved;
+        u32::from_le_bytes(prefix)
+    }
+
+    /// Writes the original pre-replay dispute round stored in the first four reserved bytes.
+    pub fn set_pre_replay_dispute_round(&mut self, round: u32) {
+        let [prefix @ .., _, _] = &mut self._reserved;
+        *prefix = round.to_le_bytes();
+    }
+
+    /// Advances the original pre-replay dispute round stored in the first four reserved bytes.
+    pub fn advance_pre_replay_dispute_round(&mut self) {
+        self.set_pre_replay_dispute_round(self.pre_replay_dispute_round().wrapping_add(1));
+    }
 }
 
 /// Pricing metadata in the combined V4 layout.
