@@ -87,14 +87,18 @@ name = "ambient-auction-client"
 version = "0.1.0"
 dependencies = [
  "ambient-auction-api",
+ "async-trait",
+ "base64 0.22.1",
  "bincode",
  "borsh 1.8.1",
  "num-derive",
  "num-traits",
  "serde_json",
  "solana-account",
+ "solana-account-decoder-client-types",
  "solana-account-info",
  "solana-address-lookup-table-interface",
+ "solana-compute-budget-interface",
  "solana-cpi",
  "solana-ed25519-program",
  "solana-instruction",
