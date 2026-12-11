@@ -42,6 +42,10 @@ impl<'a> TryFrom<&'a [AccountInfo]> for PostBundleResultV2InstructionAccounts<'a
             if !dispute.is_owned_by(&ambient_auction_api::ID) {
                 return Err(ProgramError::InvalidAccountOwner);
             }
+            crate::pda::validate_initialized_dispute_account(
+                dispute,
+                Some(account_infos.bundle_escrow.key()),
+            )?;
         }
 
         super::validate_settlement_bundle_escrow(account_infos.bundle_escrow, true)?;

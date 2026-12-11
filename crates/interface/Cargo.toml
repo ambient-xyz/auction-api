@@ -15,8 +15,14 @@ ambient-auction-api = { version = "0.1.0", path = "../.." }
 five8_const = "1.0.0"
 pinocchio = "=0.9.2"
 
+[target.'cfg(not(target_os = "solana"))'.dependencies]
+solana-pubkey = { version = "2.4.0", default-features = false, features = ["curve25519", "std"] }
+
 [features]
 default = []
 
 [dev-dependencies]
 bytemuck = "1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

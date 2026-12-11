@@ -9,13 +9,24 @@ use pinocchio::account_info::AccountInfo;
 use pinocchio::instruction::AccountMeta;
 use pinocchio::program_error::ProgramError;
 
-#[repr(transparent)]
-pub struct SetConfigPolicyV2InstructionAccounts<'a>(SetConfigPolicyV2Accounts<'a, AccountInfo>);
+pub struct SetConfigPolicyV2InstructionAccounts<'a> {
+    inner: SetConfigPolicyV2Accounts<'a, AccountInfo>,
+    mint: Option<&'a AccountInfo>,
+}
+
+impl<'a> SetConfigPolicyV2InstructionAccounts<'a> {
+    pub fn mint(&self) -> Option<&'a AccountInfo> {
+        self.mint
+    }
+}
 
 impl<'a> TryFrom<&'a [AccountInfo]> for SetConfigPolicyV2InstructionAccounts<'a> {
     type Error = ProgramError;
 
     fn try_from(accounts: &'a [AccountInfo]) -> Result<Self, Self::Error> {
+        if accounts.len() > 3 {
+            return Err(ProgramError::InvalidArgument);
+        }
         let account_infos =
             SetConfigPolicyV2Accounts::try_from(accounts).map_err(to_program_error)?;
 
@@ -29,7 +40,17 @@ impl<'a> TryFrom<&'a [AccountInfo]> for SetConfigPolicyV2InstructionAccounts<'a>
             return Err(ProgramError::InvalidArgument);
         }
 
-        Ok(Self(account_infos))
+        let mint = accounts.get(2);
+        if let Some(mint) = mint {
+            if mint.is_writable() || mint.is_signer() || mint.executable() {
+                return Err(ProgramError::InvalidArgument);
+            }
+        }
+
+        Ok(Self {
+            inner: account_infos,
+            mint,
+        })
     }
 }
 
@@ -37,11 +58,11 @@ impl<'a> AuctionInstructionAccounts<'a> for SetConfigPolicyV2InstructionAccounts
     type Inner = SetConfigPolicyV2Accounts<'a, AccountInfo>;
 
     fn inner(&self) -> &Self::Inner {
-        &self.0
+        &self.inner
     }
 
     fn to_account_metas(&'a self) -> impl Iterator<Item = AccountMeta<'a>> {
-        self.inner().iter().map(AccountMeta::from)
+        self.inner().iter().chain(self.mint).map(AccountMeta::from)
     }
 }
 

@@ -22,6 +22,10 @@ impl<'a> TryFrom<&'a [AccountInfo]> for AuthorizeBundleDisputeEvidenceV4Instruct
             return Err(ProgramError::InvalidAccountOwner);
         }
         super::validate_mutable_auction_state_account(accounts.bundle_verification_dispute)?;
+        crate::pda::validate_initialized_dispute_account(
+            accounts.bundle_verification_dispute,
+            Some(accounts.bundle_escrow.key()),
+        )?;
         if accounts.instructions_sysvar.key() != &crate::INSTRUCTIONS_SYSVAR_ID {
             return Err(ProgramError::UnsupportedSysvar);
         }

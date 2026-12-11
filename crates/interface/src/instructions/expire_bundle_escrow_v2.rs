@@ -1,4 +1,5 @@
 use crate::instructions::{AuctionInstructionAccounts, to_program_error};
+use ambient_auction_api::error::AuctionError;
 use ambient_auction_api::{
     ExpireBundleEscrowV2Accounts, ExpireBundleEscrowV2Args, InstructionAccounts,
 };
@@ -25,9 +26,32 @@ impl<'a> TryFrom<&'a [AccountInfo]> for ExpireBundleEscrowV2InstructionAccounts<
             return Err(ProgramError::InvalidAccountOwner);
         }
 
+        if !account_infos.requester_refund_recipient.is_writable() {
+            return Err(ProgramError::InvalidArgument);
+        }
+
         super::validate_config_policy_owner(account_infos.config_policy)?;
 
         super::validate_settlement_bundle_escrow(account_infos.bundle_escrow, true)?;
+
+        if !account_infos.remaining_accounts.is_empty() {
+            let [dispute_account, bond_refund_recipient, rest @ ..] =
+                account_infos.remaining_accounts
+            else {
+                return Err(to_program_error(AuctionError::NotEnoughAccounts));
+            };
+            if rest.len() > 1 {
+                return Err(ProgramError::InvalidArgument);
+            }
+            super::validate_mutable_auction_state_account(dispute_account)?;
+            crate::pda::validate_initialized_dispute_account(
+                dispute_account,
+                Some(account_infos.bundle_escrow.key()),
+            )?;
+            if !bond_refund_recipient.is_writable() {
+                return Err(ProgramError::InvalidArgument);
+            }
+        }
 
         Ok(Self(account_infos))
     }

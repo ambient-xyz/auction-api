@@ -44,10 +44,57 @@ impl Case {
 }
 
 fn policy() -> Account {
-    Account::owned(
-        ID,
-        ProgramError::Custom(AuctionError::IllegalConfigPolicyV2Owner.code()),
+    let (key, bump) = ambient_auction_interface::pda::find_program_address(
+        &[CONFIG_SEED, CONFIG_POLICY_V2_SEED],
+        &ID,
+    );
+    let state = ConfigPolicyV2 {
+        bump: u64::from(bump),
+        ..ConfigPolicyV2::default()
+    };
+    Account {
+        key,
+        key_error: Some(ProgramError::InvalidSeeds),
+        data: bytemuck::bytes_of(&state).to_vec(),
+        ..Account::owned(
+            ID,
+            ProgramError::Custom(AuctionError::IllegalConfigPolicyV2Owner.code()),
+        )
+    }
+}
+
+fn dispute_pda(escrow_key: [u8; 32], round: u32) -> ([u8; 32], u8) {
+    let round_bytes = round.to_le_bytes();
+    ambient_auction_interface::pda::find_program_address(
+        &[
+            BUNDLE_VERIFICATION_DISPUTE_V2_SEED,
+            &escrow_key,
+            ambient_auction_interface::pda::dispute_round_seed(&round_bytes),
+        ],
+        &ID,
     )
+}
+
+fn dispute_for(escrow_key: [u8; 32], round: u32) -> Account {
+    let (key, bump) = dispute_pda(escrow_key, round);
+    let mut data = vec![0; BundleVerificationDisputeV2::LEN_V4];
+    let state = BundleVerificationDisputeV2 {
+        bundle_escrow: escrow_key.into(),
+        bump,
+        ..BundleVerificationDisputeV2::default()
+    };
+    assert!(state.write_bytes_with_layout(&mut data, AccountLayoutVersion::V4));
+    BundleVerificationDisputeV2::from_bytes_mut(&mut data)
+        .unwrap()
+        .evidence_mut()
+        .unwrap()
+        .set_dispute_round(round);
+    Account {
+        key,
+        key_error: Some(ProgramError::InvalidSeeds),
+        data,
+        ..owned()
+    }
 }
 
 fn owned() -> Account {
@@ -237,7 +284,7 @@ fn case(instruction: AuctionInstruction) -> Option<Case> {
             ClaimDisputeBondInstruction,
             ClaimDisputeBondArgs,
             vec![
-                owned()
+                dispute_for([21; 32], 0)
                     .writable()
                     .non_executable(ProgramError::InvalidArgument),
                 Account::address(INCINERATOR, ProgramError::InvalidArgument).writable()
@@ -271,7 +318,7 @@ fn case(instruction: AuctionInstruction) -> Option<Case> {
         ExpireBundleEscrowV2 => case!(
             ExpireBundleEscrowV2Instruction,
             ExpireBundleEscrowV2Args,
-            vec![escrow(), Account::default(), policy()],
+            vec![escrow(), Account::default().writable(), policy()],
             3
         ),
         InitConfigPolicyV2 => case!(
@@ -404,6 +451,14 @@ fn case(instruction: AuctionInstruction) -> Option<Case> {
             account.key = [index as u8 + 10; 32];
         }
     }
+    if instruction == DisputeBundleVerificationV2 {
+        let (key, _) = dispute_pda(case.accounts[1].key, 0);
+        case.accounts[2] = Account::address(key, ProgramError::InvalidSeeds).writable();
+    } else if instruction == AuthorizeBundleDisputeEvidenceV4 {
+        case.accounts[2] = dispute_for(case.accounts[1].key, 0)
+            .writable()
+            .non_executable(ProgramError::InvalidArgument);
+    }
     if instruction == OpenPricedBundleEscrowV4 {
         case.data = bytemuck::bytes_of(&OpenPricedBundleEscrowV4Args {
             requester_refund_recipient: case.accounts[0].key,
@@ -468,7 +523,7 @@ fn settlement_accepts_independent_claims_and_readonly_wallets() {
 
 #[test]
 fn a_dispute_can_request_a_round_without_changing_the_old_payload() {
-    let case = case(AuctionInstruction::DisputeBundleVerificationV2).unwrap();
+    let mut case = case(AuctionInstruction::DisputeBundleVerificationV2).unwrap();
     let legacy = DisputeBundleVerificationV2Args {
         kind: BundleVerificationDisputeV2Kind::PaidVerdictDispute,
         _reserved: [12; 7],
@@ -481,11 +536,24 @@ fn a_dispute_can_request_a_round_without_changing_the_old_payload() {
         .unwrap();
         assert_eq!(old.data, legacy);
         assert_eq!(old.round, None);
+    });
 
-        let explicit = DisputeBundleVerificationV2RoundArgs {
-            dispute: legacy,
-            round: 512,
-        };
+    let explicit = DisputeBundleVerificationV2RoundArgs {
+        dispute: legacy,
+        round: 512,
+    };
+    with_accounts(&case.accounts, |accounts| {
+        assert_eq!(
+            DisputeBundleVerificationV2Instruction::try_from((
+                accounts,
+                bytemuck::bytes_of(&explicit),
+            ))
+            .err(),
+            Some(ProgramError::InvalidSeeds)
+        );
+    });
+    case.accounts[2].key = dispute_pda(case.accounts[1].key, 512).0;
+    with_accounts(&case.accounts, |accounts| {
         let new = DisputeBundleVerificationV2Instruction::try_from((
             accounts,
             bytemuck::bytes_of(&explicit),
@@ -654,7 +722,8 @@ fn optional_accounts_keep_their_order_and_validation() {
     let mut post = case(PostBundleResultV2).unwrap();
     post.accounts.push(page().writable());
     assert_accounts(&post);
-    post.accounts.push(owned());
+    let post_escrow_key = post.accounts[1].key;
+    post.accounts.push(dispute_for(post_escrow_key, 0));
     assert_accounts(&post);
 
     let mut dispute = case(DisputeBundleVerificationV2).unwrap();
@@ -664,11 +733,19 @@ fn optional_accounts_keep_their_order_and_validation() {
     assert_accounts(&dispute);
 
     let mut selection = case(SelectBundleVerifiersV2).unwrap();
-    selection.accounts.push(Account::default());
+    selection.accounts.push(Account::default().writable());
     assert_accounts(&selection);
-    selection.accounts.push(Account::default());
+    let selection_escrow_key = selection.accounts[0].key;
+    BundleEscrowV2::from_bytes_mut(&mut selection.accounts[0].data)
+        .unwrap()
+        .status = BundleEscrowV2Status::Disputed;
+    selection.accounts[3] = dispute_for(selection_escrow_key, 0)
+        .writable()
+        .non_executable(ProgramError::InvalidArgument);
     assert_accounts(&selection);
-    selection.accounts.push(Account::default());
+    selection.accounts.push(Account::default().writable());
+    assert_accounts(&selection);
+    selection.accounts.push(Account::default().writable());
     assert_eq!(
         selection.parse(),
         Err(ProgramError::Custom(
@@ -676,20 +753,38 @@ fn optional_accounts_keep_their_order_and_validation() {
         ))
     );
 
-    for instruction in [FinalizeBundleVerificationV2, ExpireBundleEscrowV2] {
-        let mut case = case(instruction).unwrap();
-        case.accounts.extend([
-            Account {
-                key: [71; 32],
-                ..Account::default()
-            },
-            Account {
-                key: [72; 32],
-                ..Account::default()
-            },
-        ]);
-        case.assert_valid();
-    }
+    let mut finalize_extra = case(FinalizeBundleVerificationV2).unwrap();
+    finalize_extra.accounts.extend([
+        Account {
+            key: [71; 32],
+            ..Account::default()
+        },
+        Account {
+            key: [72; 32],
+            ..Account::default()
+        },
+    ]);
+    finalize_extra.assert_valid();
+
+    let mut expire_extra = case(ExpireBundleEscrowV2).unwrap();
+    let expire_escrow_key = expire_extra.accounts[0].key;
+    expire_extra.accounts.extend([
+        dispute_for(expire_escrow_key, 0)
+            .writable()
+            .non_executable(ProgramError::InvalidArgument),
+        Account {
+            key: [72; 32],
+            ..Account::default().writable()
+        },
+    ]);
+    assert_accounts(&expire_extra);
+
+    let mut set_policy_mint = case(SetConfigPolicyV2).unwrap();
+    set_policy_mint.accounts.push(Account {
+        key: [73; 32],
+        ..Account::default().non_executable(ProgramError::InvalidArgument)
+    });
+    assert_accounts(&set_policy_mint);
     for instruction in [ClaimVerifierLstakeV2, SealBundlePricing] {
         let mut case = case(instruction).unwrap();
         let mut extra = page();
@@ -906,4 +1001,80 @@ fn seal_bundle_pricing_rejects_nonzero_reserved_bytes() {
     seal.assert_valid();
     seal.data[7] = 1;
     assert_eq!(seal.parse(), Err(ProgramError::InvalidInstructionData));
+}
+
+#[test]
+fn init_verifier_page_and_expire_escrow_enforce_writability_boundaries() {
+    let mut init_page = case(AuctionInstruction::InitBundleVerifierPageV2).unwrap();
+    init_page.assert_valid();
+    init_page.accounts[1].writable = false;
+    assert_eq!(
+        init_page.parse(),
+        Err(ProgramError::InvalidArgument),
+        "InitBundleVerifierPageV2 must reject non-writable V4 bundle_escrow"
+    );
+
+    let mut expire = case(AuctionInstruction::ExpireBundleEscrowV2).unwrap();
+    expire.accounts[1].writable = false;
+    assert_eq!(
+        expire.parse(),
+        Err(ProgramError::InvalidArgument),
+        "ExpireBundleEscrowV2 must reject non-writable requester_refund_recipient"
+    );
+    expire.accounts[1].writable = true;
+
+    let mut dispute = dispute_for(expire.accounts[0].key, 0)
+        .writable()
+        .non_executable(ProgramError::InvalidArgument);
+    let mut bond_refund = Account::default().writable();
+    bond_refund.key = [82; 32];
+
+    // A single trailing dispute account without bond_refund_recipient is malformed.
+    expire.accounts.push(dispute.clone());
+    assert_eq!(
+        expire.parse(),
+        Err(ProgramError::Custom(AuctionError::NotEnoughAccounts.code())),
+        "ExpireBundleEscrowV2 must reject solitary dispute account without bond_refund_recipient"
+    );
+
+    expire.accounts.push(bond_refund);
+    expire.assert_valid();
+    expire.accounts[3].writable = false;
+    assert_eq!(
+        expire.parse(),
+        Err(ProgramError::InvalidArgument),
+        "ExpireBundleEscrowV2 must reject non-writable dispute account"
+    );
+    expire.accounts[3].writable = true;
+
+    expire.accounts[4].writable = false;
+    assert_eq!(
+        expire.parse(),
+        Err(ProgramError::InvalidArgument),
+        "ExpireBundleEscrowV2 must reject non-writable bond_refund_recipient"
+    );
+    expire.accounts[4].writable = true;
+
+    // Forging the stored dispute bump must be rejected by create_program_address.
+    BundleVerificationDisputeV2::from_bytes_mut(&mut dispute.data)
+        .unwrap()
+        .bump = dispute.data[66].wrapping_sub(1);
+    expire.accounts[3] = dispute;
+    assert_eq!(expire.parse(), Err(ProgramError::InvalidSeeds));
+
+    // ConfigPolicyV2 boundary validation rejects wrong byte sizes and forged bumps.
+    let mut open = case(AuctionInstruction::OpenBundleEscrowV4).unwrap();
+    open.assert_valid();
+    let original_policy = open.accounts[2].data.clone();
+    open.accounts[2].data.pop();
+    assert_eq!(
+        open.parse(),
+        Err(ProgramError::Custom(
+            AuctionError::InvalidConfigPolicyV2Data.code()
+        ))
+    );
+    open.accounts[2].data = original_policy;
+    let stored_bump = u64::from_le_bytes(open.accounts[2].data[..8].try_into().unwrap());
+    open.accounts[2].data[..8].copy_from_slice(&stored_bump.wrapping_sub(1).to_le_bytes());
+    assert_eq!(open.parse(), Err(ProgramError::InvalidSeeds));
 }

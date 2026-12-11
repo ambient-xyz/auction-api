@@ -1,4 +1,5 @@
 pub mod instructions;
+pub mod pda;
 
 /// Vote Program Address to avoid `solana-vote-interface` crate dependency
 const VOTE_ID: [u8; 32] =

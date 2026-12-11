@@ -11,6 +11,10 @@ impl<'a> TryFrom<&'a [AccountInfo]> for ClaimDisputeBondInstructionAccounts<'a> 
     fn try_from(accounts: &'a [AccountInfo]) -> Result<Self, Self::Error> {
         let accounts = ClaimDisputeBondAccounts::try_from(accounts).map_err(to_program_error)?;
         super::validate_mutable_auction_state_account(accounts.bundle_verification_dispute)?;
+        crate::pda::validate_initialized_dispute_account(
+            accounts.bundle_verification_dispute,
+            None,
+        )?;
         let recipient = accounts
             .bond_refund_recipient
             .unwrap_or(accounts.incinerator);

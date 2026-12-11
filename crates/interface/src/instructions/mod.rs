@@ -104,11 +104,7 @@ fn validate_selection_sysvar(
 }
 
 fn validate_config_policy_owner(config_policy: &AccountInfo) -> Result<(), ProgramError> {
-    if !config_policy.is_owned_by(&ambient_auction_api::ID) {
-        return Err(to_program_error(AuctionError::IllegalConfigPolicyV2Owner));
-    }
-
-    Ok(())
+    crate::pda::validate_config_policy_v2(config_policy).map(|_| ())
 }
 
 fn validate_mutable_auction_state_account(account: &AccountInfo) -> Result<(), ProgramError> {

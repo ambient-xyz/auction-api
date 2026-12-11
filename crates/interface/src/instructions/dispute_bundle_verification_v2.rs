@@ -83,6 +83,11 @@ impl<'a> TryFrom<(&'a [AccountInfo], &'a [u8])> for DisputeBundleVerificationV2I
         let accounts = DisputeBundleVerificationV2InstructionAccounts::try_from(accounts)?;
         let (data, round) = DisputeBundleVerificationV2Args::decode_with_round(data)
             .map_err(|_| ProgramError::InvalidInstructionData)?;
+        crate::pda::validate_bundle_verification_dispute_v2_pda(
+            accounts.inner().bundle_escrow.key(),
+            accounts.inner().bundle_verification_dispute,
+            round.unwrap_or(0),
+        )?;
         Ok(Self {
             accounts,
             data,
