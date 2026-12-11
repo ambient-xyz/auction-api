@@ -651,16 +651,13 @@ fn historical_and_extended_results_with_optional_accounts() {
 
 #[test]
 fn unsupported_instructions_return_errors() {
-    for data in [vec![24, 1, 2], vec![36], vec![255]] {
+    for tag in (0..=11).chain([24, 36, 255]) {
         assert_eq!(
-            parse_instruction(&data, &[[7; 32]]),
-            Err(ParseInstructionError::InstructionKeyMismatch)
+            parse_instruction(&[tag, 1, 2], &[[7; 32]]),
+            Err(ParseInstructionError::InstructionKeyMismatch),
+            "tag {tag}"
         );
     }
-    assert_eq!(
-        parse_instruction(&[11], &[[7; 32]]),
-        Err(ParseInstructionError::InstructionNotParsable)
-    );
 }
 
 #[test]
@@ -671,19 +668,4 @@ fn empty_data_returns_an_error() {
             Err(ParseInstructionError::InstructionNotParsable)
         );
     }
-}
-
-#[test]
-fn append_data_names_and_requires_all_three_accounts() {
-    let accounts = [[2; 32], [0; 32], [1; 32]];
-    let parsed = parse_instruction(&[10], &accounts).unwrap();
-    assert_eq!(parsed.instruction_type, "append_data");
-    assert_eq!(
-        parsed.info,
-        json!({"data_authority": key(2), "data_account": key(0), "system_program": key(1)})
-    );
-    assert_eq!(
-        parse_instruction(&[10], &accounts[..2]),
-        Err(ParseInstructionError::InstructionKeyMismatch)
-    );
 }

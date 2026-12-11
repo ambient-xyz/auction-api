@@ -94,13 +94,7 @@ fn bundle_escrow_v2_reserved_metadata_round_trips() {
     {
         let mut parsed = BundleEscrowV2::from_bytes_mut(&mut bytes).unwrap();
         assert!(parsed.set_provisional_challenge_deadline_slot(77));
-        assert!(parsed.begin_verifier_selection(
-            88,
-            9,
-            VERIFIER_SELECTION_PHASE_REPLACEMENT,
-            3,
-            2,
-        ));
+        assert!(parsed.begin_verifier_selection(88, 9, VERIFIER_SELECTION_PHASE_REPLACEMENT, 3, 2,));
         let reserved = parsed.reserved_v2_mut().unwrap();
         reserved.paid_verification_dispute_bond_lamports = 11;
         reserved.winner_auction_credits = 22;
@@ -108,20 +102,8 @@ fn bundle_escrow_v2_reserved_metadata_round_trips() {
         reserved.missed_verification_dispute_window_slots = 44;
         reserved.replacement_verification_window_slots = 55;
         reserved.paid_verification_dispute_window_slots = 66;
-        assert_ne!(
-            parsed
-                .reserved_v2()
-                .unwrap()
-                .verifier_selection_pending,
-            0
-        );
-        assert!(!parsed.begin_verifier_selection(
-            99,
-            10,
-            VERIFIER_SELECTION_PHASE_INITIAL,
-            1,
-            1,
-        ));
+        assert_ne!(parsed.reserved_v2().unwrap().verifier_selection_pending, 0);
+        assert!(!parsed.begin_verifier_selection(99, 10, VERIFIER_SELECTION_PHASE_INITIAL, 1, 1,));
     }
 
     {
@@ -315,7 +297,7 @@ fn bundle_escrow_v2_rejects_wrong_discriminator() {
     let bundle = BundleEscrowV2::default();
     let mut bytes = vec![0u8; BundleEscrowV2::LEN];
     assert!(bundle.write_v1_bytes(&mut bytes));
-    bytes[0] = AccountDiscriminator::Bundle as u8;
+    bytes[0] = AccountDiscriminator::BundleVerifierPageV2 as u8;
 
     assert!(BundleEscrowV2::from_bytes(&bytes).is_none());
 }

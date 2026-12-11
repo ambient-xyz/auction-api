@@ -13,13 +13,6 @@ use num_enum::{IntoPrimitive, TryFromPrimitive};
 #[repr(u8)]
 pub enum AccountDiscriminator {
     Unknown = 0,
-    Bundle = 1,
-    Auction = 2,
-    Bid = 3,
-    JobRequest = 4,
-    BundleRegistry = 5,
-    Config = 6,
-    Metadata = 7,
     BundleEscrowV2 = 8,
     BundleVerifierPageV2 = 9,
     BundleVerificationDisputeV2 = 10,
