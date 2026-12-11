@@ -219,7 +219,7 @@ fn miner_flux_balance_matches_the_production_reader() {
         bytes,
         &read.micro_lamports,
     );
-    balance.header.reserved[5] = 1;
+    balance.header.flags = 1;
     let bytes = bytemuck::bytes_of(&balance);
     assert!(MinerFluxBalance::from_bytes(bytes).is_none());
     assert!(matching_accounts(&codama, bytes).is_empty());

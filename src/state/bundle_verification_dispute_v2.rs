@@ -5,6 +5,7 @@ use crate::{VerificationVerdictV2, MAX_BUNDLE_VERIFIER_PAGES, MAX_VERIFIERS_PER_
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use solana_zero_copy::unaligned::U32;
 use std::ops::{Deref, DerefMut};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Zeroable, Pod)]
@@ -79,7 +80,9 @@ pub struct BundleDisputeEvidenceV4Data {
     pub verification_hash: [u8; 32],
     pub page_hashes: [[u8; 32]; MAX_BUNDLE_VERIFIER_PAGES as usize],
     pub authorized: u8,
-    pub _reserved: [u8; 7],
+    pub bond_disposition: u8,
+    pub dispute_round: U32,
+    pub _reserved: [u8; 2],
 }
 
 pub const BOND_PENDING: u8 = 0;
@@ -90,25 +93,26 @@ pub const BOND_BURNED: u8 = 3;
 impl BundleDisputeEvidenceV4Data {
     /// A resolved decision determines which payments the dispute still owes.
     pub fn bond_disposition(&self) -> u8 {
-        self._reserved[0]
+        self.bond_disposition
     }
 
     pub fn set_bond_disposition(&mut self, disposition: u8) {
-        self._reserved[0] = disposition;
+        self.bond_disposition = disposition;
     }
 
     pub fn dispute_round(&self) -> u32 {
-        u32::from_le_bytes(self._reserved[1..5].try_into().unwrap())
+        u32::from(self.dispute_round)
     }
 
     pub fn set_dispute_round(&mut self, round: u32) {
-        self._reserved[1..5].copy_from_slice(&round.to_le_bytes());
+        self.dispute_round = round.into();
     }
 }
 
 #[derive(Debug)]
 pub struct BundleVerificationDisputeV2Ref<'a> {
     header: &'a AccountHeaderV1,
+    layout: ParsedAccountLayout,
     raw: &'a RawBundleVerificationDisputeV2Data,
     evidence: Option<&'a BundleDisputeEvidenceV4Data>,
 }
@@ -116,6 +120,7 @@ pub struct BundleVerificationDisputeV2Ref<'a> {
 #[derive(Debug)]
 pub struct BundleVerificationDisputeV2Mut<'a> {
     header: &'a mut AccountHeaderV1,
+    layout: ParsedAccountLayout,
     raw: &'a mut RawBundleVerificationDisputeV2Data,
     evidence: Option<&'a mut BundleDisputeEvidenceV4Data>,
 }
@@ -130,7 +135,7 @@ impl<'a> BundleVerificationDisputeV2Ref<'a> {
     }
 
     pub fn layout(&self) -> ParsedAccountLayout {
-        self.header.layout().unwrap()
+        self.layout
     }
 
     pub fn as_raw(&self) -> &RawBundleVerificationDisputeV2Data {
@@ -159,7 +164,7 @@ impl<'a> BundleVerificationDisputeV2Mut<'a> {
     }
 
     pub fn layout(&self) -> ParsedAccountLayout {
-        self.header.layout().unwrap()
+        self.layout
     }
 
     pub fn as_raw(&self) -> &RawBundleVerificationDisputeV2Data {
@@ -221,6 +226,7 @@ impl RawBundleVerificationDisputeV2Data {
         };
         Some(BundleVerificationDisputeV2Ref {
             header,
+            layout,
             raw,
             evidence,
         })
@@ -251,6 +257,7 @@ impl RawBundleVerificationDisputeV2Data {
         };
         Some(BundleVerificationDisputeV2Mut {
             header,
+            layout,
             raw,
             evidence,
         })
@@ -266,11 +273,10 @@ impl RawBundleVerificationDisputeV2Data {
         }
 
         let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
-        header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1 {
-            discriminator: AccountDiscriminator::BundleVerificationDisputeV2 as u8,
-            version: version as u8,
-            reserved: [0; 6],
-        }));
+        header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1::with_version(
+            AccountDiscriminator::BundleVerificationDisputeV2,
+            version,
+        )));
         let (raw_bytes, extension) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         raw_bytes.copy_from_slice(bytemuck::bytes_of(self));
         extension.fill(0);

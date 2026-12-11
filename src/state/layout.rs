@@ -9,6 +9,9 @@
 use bytemuck::{Pod, Zeroable};
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 
+/// Bit 0 of [`AccountHeaderV1::flags`] marks that terminal refund retention started.
+pub const REFUND_RETENTION_STARTED_FLAG: u8 = 1;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive, IntoPrimitive, Zeroable)]
 #[repr(u8)]
 pub enum AccountDiscriminator {
@@ -57,8 +60,11 @@ impl ParsedAccountLayout {
 pub struct AccountHeaderV1 {
     pub discriminator: u8,
     pub version: u8,
-    pub reserved: [u8; 6],
+    pub _reserved: [u8; 5],
+    pub flags: u8,
 }
+
+const _: () = assert!(std::mem::size_of::<AccountHeaderV1>() == 8);
 
 impl AccountHeaderV1 {
     pub const LEN: usize = std::mem::size_of::<Self>();
@@ -67,8 +73,29 @@ impl AccountHeaderV1 {
         Self {
             discriminator: discriminator as u8,
             version: AccountLayoutVersion::V1 as u8,
-            reserved: [0; 6],
+            _reserved: [0; 5],
+            flags: 0,
         }
+    }
+
+    pub const fn with_version(
+        discriminator: AccountDiscriminator,
+        version: AccountLayoutVersion,
+    ) -> Self {
+        Self {
+            discriminator: discriminator as u8,
+            version: version as u8,
+            _reserved: [0; 5],
+            flags: 0,
+        }
+    }
+
+    pub const fn refund_retention_started(&self) -> bool {
+        self.flags & REFUND_RETENTION_STARTED_FLAG != 0
+    }
+
+    pub fn mark_refund_retention_started(&mut self) {
+        self.flags |= REFUND_RETENTION_STARTED_FLAG;
     }
 
     pub fn layout(&self) -> Option<ParsedAccountLayout> {
