@@ -1474,7 +1474,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -1628,7 +1628,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -1740,7 +1740,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -1851,6 +1851,10 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 817
           }
         ]
       },
@@ -1879,14 +1883,14 @@
           {
             "kind": "instructionAccountNode",
             "name": "winnerNode",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false
           },
           {
             "kind": "instructionAccountNode",
             "name": "requesterRefundRecipient",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false
           },
@@ -1904,7 +1908,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2038,7 +2042,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2117,7 +2121,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2190,7 +2194,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2422,6 +2426,10 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 617
           }
         ]
       },
@@ -2431,7 +2439,7 @@
         "docs": [
           "SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number."
         ],
-        "optionalAccountStrategy": "programId",
+        "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
@@ -2456,6 +2464,13 @@
                 "name": "configPolicyV2"
               }
             }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "mint",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
           }
         ],
         "arguments": [
@@ -2613,6 +2628,10 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 193
           }
         ]
       },
@@ -2792,7 +2811,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2864,6 +2883,10 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 9
           }
         ]
       },
@@ -3095,7 +3118,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -3598,7 +3621,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -3885,6 +3908,10 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 297
           }
         ]
       },
@@ -5244,10 +5271,19 @@
               "name": "reserved",
               "type": {
                 "kind": "fixedSizeTypeNode",
-                "size": 6,
+                "size": 5,
                 "type": {
                   "kind": "bytesTypeNode"
                 }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "flags",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
               }
             }
           ]
@@ -5615,13 +5651,29 @@
             },
             {
               "kind": "structFieldTypeNode",
+              "name": "paidDisputeBondBps",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u16",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "ordinaryPayoutPending",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
               "name": "reserved1",
               "type": {
-                "kind": "fixedSizeTypeNode",
-                "size": 4,
-                "type": {
-                  "kind": "bytesTypeNode"
-                }
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
               }
             },
             {
@@ -5811,13 +5863,22 @@
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "reserved",
+              "name": "reserved0",
               "type": {
                 "kind": "fixedSizeTypeNode",
-                "size": 6,
+                "size": 2,
                 "type": {
                   "kind": "bytesTypeNode"
                 }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "disputeRound",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
               }
             },
             {
@@ -6271,10 +6332,28 @@
             },
             {
               "kind": "structFieldTypeNode",
+              "name": "bondDisposition",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "disputeRound",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
               "name": "reserved",
               "type": {
                 "kind": "fixedSizeTypeNode",
-                "size": 7,
+                "size": 2,
                 "type": {
                   "kind": "bytesTypeNode"
                 }

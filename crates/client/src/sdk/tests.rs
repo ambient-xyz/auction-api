@@ -1,3 +1,5 @@
+#![allow(clippy::needless_borrows_for_generic_args)]
+
 use super::*;
 use ambient_auction_api::{
     AuctionInstruction, BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED, BUNDLE_ESCROW_V2_SEED,
@@ -526,7 +528,7 @@ fn disputed_finalize_emits_staging_canonical_pairs_with_exact_access() {
             .map(|meta| meta.is_writable)
             .collect::<Vec<_>>(),
         vec![
-            true, true, true, true, false, true, true, true, true, false, true, false, true
+            true, true, false, false, false, false, true, true, true, false, true, false, true
         ]
     );
 }
@@ -1659,5 +1661,172 @@ fn small_v4_builders_store_the_winner_only_at_open() {
             solana_sdk::instruction::AccountMeta::new(keys.bundle_escrow, false),
             solana_sdk::instruction::AccountMeta::new_readonly(keys.config_policy, false),
         ]
+    );
+}
+
+#[test]
+fn sdk_builders_mark_config_policy_readonly_and_match_codama_generated_builders() {
+    use ambient_auction_api::BundleVerificationDisputeV2Kind;
+
+    let payer = Pubkey::new_unique();
+    let coordinator = Pubkey::new_unique();
+    let refund = Pubkey::new_unique();
+    let winner = Pubkey::new_unique();
+    let vote = Pubkey::new_unique();
+    let page = Pubkey::new_unique();
+    let mint = Pubkey::new_unique();
+    let escrow = find_bundle_escrow_v2(crate::ID, payer, [1; 32], 1);
+    let policy = find_config_policy_v2(crate::ID);
+
+    let readonly_policy_ixs = [
+        (
+            "open_bundle_escrow_v2",
+            open_bundle_escrow_v2(
+                crate::ID,
+                payer,
+                1,
+                RequestTier::Standard,
+                [1; 32],
+                coordinator,
+                refund,
+                10,
+                20,
+                30,
+            ),
+            2,
+        ),
+        (
+            "open_bundle_escrow_v4",
+            open_bundle_escrow_v4(
+                crate::ID,
+                payer,
+                1,
+                RequestTier::Standard,
+                [1; 32],
+                coordinator,
+                refund,
+                10,
+                20,
+                30,
+                1,
+            ),
+            2,
+        ),
+        (
+            "open_priced_bundle_escrow_v4",
+            open_priced_bundle_escrow_v4(
+                crate::ID,
+                payer,
+                1,
+                RequestTier::Standard,
+                [1; 32],
+                coordinator,
+                refund,
+                10,
+                20,
+                30,
+                1,
+                [2; 32],
+            ),
+            2,
+        ),
+        (
+            "commit_auction_settlement_v2",
+            commit_auction_settlement_v2(crate::ID, coordinator, escrow, vote, [3; 32], winner, 5),
+            2,
+        ),
+        (
+            "post_bundle_result_v2",
+            post_bundle_result_v2(
+                crate::ID,
+                coordinator,
+                escrow,
+                page,
+                [4; 32],
+                10,
+                0,
+                &[sample_page_entry()],
+            ),
+            2,
+        ),
+        (
+            "finalize_bundle_verification_v2",
+            finalize_bundle_verification_v2(
+                crate::ID,
+                coordinator,
+                escrow,
+                winner,
+                refund,
+                [5; 32],
+                10,
+                20,
+                VerificationVerdictV2::Verified,
+                0b011,
+                &[page],
+            ),
+            5,
+        ),
+        (
+            "claim_winner_lstake_v2",
+            claim_winner_lstake_v2(crate::ID, escrow, vote, coordinator),
+            4,
+        ),
+        (
+            "claim_verifier_lstake_v2",
+            claim_verifier_lstake_v2(crate::ID, escrow, vote, coordinator, &[page]),
+            4,
+        ),
+        (
+            "expire_bundle_escrow_v2",
+            expire_bundle_escrow_v2(crate::ID, escrow, refund),
+            2,
+        ),
+        (
+            "dispute_bundle_verification_v2",
+            dispute_bundle_verification_v2(
+                crate::ID,
+                payer,
+                escrow,
+                refund,
+                BundleVerificationDisputeV2Kind::PaidVerdictDispute,
+            ),
+            4,
+        ),
+    ];
+
+    for (name, ix, policy_idx) in &readonly_policy_ixs {
+        assert_eq!(ix.accounts[*policy_idx].pubkey, policy, "{name}");
+        assert!(
+            !ix.accounts[*policy_idx].is_writable,
+            "{name} must mark config_policy read-only"
+        );
+    }
+
+    let codama_open = crate::instructions::OpenPricedBundleEscrowV4Builder::new()
+        .payer(payer)
+        .bundle_escrow(escrow)
+        .config_policy(policy)
+        .refund_recipient(Some(refund))
+        .bundle_version(1)
+        .reserved0([0; 4])
+        .reward_tier(u64::from(RequestTier::Standard))
+        .bundle_hash([1; 32])
+        .coordinator(coordinator)
+        .requester_refund_recipient(refund)
+        .total_input_tokens(10)
+        .max_output_tokens(20)
+        .escrow_lamports(30)
+        .expected_page_count(1)
+        .reserved1([0; 7])
+        .pricing_commitment([2; 32])
+        .instruction();
+    assert_eq!(readonly_policy_ixs[2].1, codama_open);
+
+    let set_with_mint =
+        set_config_policy_v2_small_credit_settings_with_mint(crate::ID, coordinator, true, mint);
+    assert_eq!(set_with_mint.accounts.len(), 3);
+    assert_eq!(
+        set_with_mint.accounts[2],
+        AccountMeta::new_readonly(mint, false)
     );
 }

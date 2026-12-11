@@ -120,19 +120,26 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::CommitAuctionSettlementV2 => {
-            check_num_auction_accounts(accounts, 4)?;
+            if !matches!(accounts.len(), 4 | 6) {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            }
             let commit = read_auction_instruction::<CommitAuctionSettlementV2Args>(&data[1..])?;
+            let mut info = json!({
+                "coordinator": pubkey(&accounts[0]),
+                "bundle_escrow": pubkey(&accounts[1]),
+                "config_policy": pubkey(&accounts[2]),
+                "winner_vote_account": pubkey(&accounts[3]),
+                "auction_hash": BASE64_STANDARD.encode(commit.auction_hash),
+                "winner_node_pubkey": pubkey(&commit.winner_node_pubkey),
+                "clearing_price_per_output_token": commit.clearing_price_per_output_token,
+            });
+            if accounts.len() == 6 {
+                info["auction_verifiers"] = json!(pubkey(&accounts[4]));
+                info["slot_hashes"] = json!(pubkey(&accounts[5]));
+            }
             Ok(ParsedInstruction {
                 instruction_type: "commit_auction_settlement_v2".to_string(),
-                info: json!({
-                    "coordinator": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
-                    "winner_vote_account": pubkey(&accounts[3]),
-                    "auction_hash": BASE64_STANDARD.encode(commit.auction_hash),
-                    "winner_node_pubkey": pubkey(&commit.winner_node_pubkey),
-                    "clearing_price_per_output_token": commit.clearing_price_per_output_token,
-                }),
+                info,
             })
         }
         AuctionInstruction::PostBundleResultV2 => {
@@ -299,15 +306,25 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::ExpireBundleEscrowV2 => {
-            check_num_auction_accounts(accounts, 3)?;
+            if !matches!(accounts.len(), 3 | 5 | 6) {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            }
             read_auction_instruction::<ExpireBundleEscrowV2Args>(&data[1..])?;
+            let mut info = json!({
+                "bundle_escrow": pubkey(&accounts[0]),
+                "requester_refund_recipient": pubkey(&accounts[1]),
+                "config_policy": pubkey(&accounts[2]),
+            });
+            if accounts.len() >= 5 {
+                info["bundle_verification_dispute"] = json!(pubkey(&accounts[3]));
+                info["bond_refund_recipient"] = json!(pubkey(&accounts[4]));
+            }
+            if accounts.len() == 6 {
+                info["winner_node"] = json!(pubkey(&accounts[5]));
+            }
             Ok(ParsedInstruction {
                 instruction_type: "expire_bundle_escrow_v2".to_string(),
-                info: json!({
-                    "bundle_escrow": pubkey(&accounts[0]),
-                    "requester_refund_recipient": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
-                }),
+                info,
             })
         }
         AuctionInstruction::InitConfigPolicyV2 => {
@@ -361,7 +378,9 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::SetConfigPolicyV2 => {
-            check_num_auction_accounts(accounts, 2)?;
+            if !(2..=3).contains(&accounts.len()) {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            }
             let data = &data[1..];
             let (set, small_credit_enabled) =
                 if data.len() == size_of::<SetConfigPolicySmallV3Args>() {
@@ -402,6 +421,9 @@ fn parse_instruction_inner(
                 "authority_pubkey": auction_pubkey(set.authority),
                 "tier_config": request_tier_config(&set.tier_config),
             });
+            if accounts.len() == 3 {
+                info["mint"] = json!(pubkey(&accounts[2]));
+            }
             if let Some(enabled) = small_credit_enabled {
                 if set.patch_kind == ConfigPolicyV2PatchKind::SMALL_CREDIT_SETTINGS {
                     info["small_credit_enabled"] = json!(enabled);
@@ -440,7 +462,9 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::DisputeBundleVerificationV2 => {
-            check_num_auction_accounts(accounts, 6)?;
+            if !(6..=7).contains(&accounts.len()) {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            }
             let (dispute, round) = DisputeBundleVerificationV2Args::decode_with_round(&data[1..])
                 .map_err(|_| ParseInstructionError::InstructionNotParsable)?;
             let kind = match dispute.kind {
@@ -458,6 +482,9 @@ fn parse_instruction_inner(
                 "system_program": pubkey(&accounts[5]),
                 "kind": {"name": kind, "value": u8::from(dispute.kind)},
             });
+            if accounts.len() == 7 {
+                info["auction_verifiers"] = json!(pubkey(&accounts[6]));
+            }
             if let Some(round) = round {
                 info["dispute_round"] = json!(round);
             }
@@ -467,19 +494,23 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::SelectBundleVerifiersV2 => {
-            if !(3..=4).contains(&accounts.len()) {
+            if !(3..=5).contains(&accounts.len()) {
                 return Err(ParseInstructionError::InstructionKeyMismatch);
             }
             read_auction_instruction::<SelectBundleVerifiersV2Args>(&data[1..])?;
+            let mut info = json!({
+                "bundle_escrow": pubkey(&accounts[0]),
+                "auction_verifiers": pubkey(&accounts[1]),
+                "slot_hashes": pubkey(&accounts[2]),
+                "bundle_verification_dispute": (accounts.len() > 3)
+                    .then(|| pubkey(&accounts[3])),
+            });
+            if accounts.len() == 5 {
+                info["bond_refund_recipient"] = json!(pubkey(&accounts[4]));
+            }
             Ok(ParsedInstruction {
                 instruction_type: "select_bundle_verifiers_v2".to_string(),
-                info: json!({
-                    "bundle_escrow": pubkey(&accounts[0]),
-                    "auction_verifiers": pubkey(&accounts[1]),
-                    "slot_hashes": pubkey(&accounts[2]),
-                    "bundle_verification_dispute": (accounts.len() > 3)
-                        .then(|| pubkey(&accounts[3])),
-                }),
+                info,
             })
         }
         AuctionInstruction::SlashSmallCredits => {
@@ -566,26 +597,32 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::OpenPricedBundleEscrowV4 => {
-            check_num_auction_accounts(accounts, 4)?;
+            if !(4..=5).contains(&accounts.len()) {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            }
             let open = read_auction_instruction::<OpenPricedBundleEscrowV4Args>(&data[1..])?;
+            let mut info = json!({
+                "payer": pubkey(&accounts[0]),
+                "bundle_escrow": pubkey(&accounts[1]),
+                "config_policy": pubkey(&accounts[2]),
+                "system_program": pubkey(&accounts[3]),
+                "bundle_version": open.bundle_version,
+                "reward_tier": request_tier(open.reward_tier),
+                "bundle_hash": BASE64_STANDARD.encode(open.bundle_hash),
+                "coordinator": pubkey(&open.coordinator),
+                "requester_refund_recipient": pubkey(&open.requester_refund_recipient),
+                "total_input_tokens": open.total_input_tokens,
+                "max_output_tokens": open.max_output_tokens,
+                "escrow_lamports": open.escrow_lamports,
+                "expected_page_count": open.expected_page_count,
+                "pricing_commitment": BASE64_STANDARD.encode(open.pricing_commitment),
+            });
+            if accounts.len() == 5 {
+                info["refund_recipient"] = json!(pubkey(&accounts[4]));
+            }
             Ok(ParsedInstruction {
                 instruction_type: "open_priced_bundle_escrow_v4".to_string(),
-                info: json!({
-                    "payer": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
-                    "system_program": pubkey(&accounts[3]),
-                    "bundle_version": open.bundle_version,
-                    "reward_tier": request_tier(open.reward_tier),
-                    "bundle_hash": BASE64_STANDARD.encode(open.bundle_hash),
-                    "coordinator": pubkey(&open.coordinator),
-                    "requester_refund_recipient": pubkey(&open.requester_refund_recipient),
-                    "total_input_tokens": open.total_input_tokens,
-                    "max_output_tokens": open.max_output_tokens,
-                    "escrow_lamports": open.escrow_lamports,
-                    "expected_page_count": open.expected_page_count,
-                    "pricing_commitment": BASE64_STANDARD.encode(open.pricing_commitment),
-                }),
+                info,
             })
         }
         AuctionInstruction::PostBundlePricing => {

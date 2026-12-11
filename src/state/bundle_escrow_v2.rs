@@ -709,6 +709,7 @@ impl RawBundleEscrowV2Data {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn finalize(
         &mut self,
         final_status: BundleEscrowV2Status,

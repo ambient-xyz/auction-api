@@ -114,24 +114,24 @@ pub fn validate_bundle_verification_dispute_v2_pda(
 ) -> Result<u8, ProgramError> {
     if dispute_account.is_owned_by(&ID) {
         let data = dispute_account.try_borrow_data()?;
-        if let Some(dispute) = BundleVerificationDisputeV2::from_bytes(&data) {
-            if dispute.bump != 0 {
-                let round_bytes = round.to_le_bytes();
-                let bump_seed = [dispute.bump];
-                let expected = create_program_address(
-                    &[
-                        BUNDLE_VERIFICATION_DISPUTE_V2_SEED,
-                        bundle_escrow,
-                        dispute_round_seed(&round_bytes),
-                        &bump_seed,
-                    ],
-                    &ID,
-                )?;
-                if dispute_account.key() != &expected {
-                    return Err(ProgramError::InvalidSeeds);
-                }
-                return Ok(dispute.bump);
+        if let Some(dispute) = BundleVerificationDisputeV2::from_bytes(&data)
+            && dispute.bump != 0
+        {
+            let round_bytes = round.to_le_bytes();
+            let bump_seed = [dispute.bump];
+            let expected = create_program_address(
+                &[
+                    BUNDLE_VERIFICATION_DISPUTE_V2_SEED,
+                    bundle_escrow,
+                    dispute_round_seed(&round_bytes),
+                    &bump_seed,
+                ],
+                &ID,
+            )?;
+            if dispute_account.key() != &expected {
+                return Err(ProgramError::InvalidSeeds);
             }
+            return Ok(dispute.bump);
         }
     }
 
@@ -161,12 +161,12 @@ pub fn validate_initialized_dispute_account(
         ProgramError::Custom(AuctionError::InvalidBundleVerificationDisputeV2State.code())
     })?;
     let stored_escrow = dispute.bundle_escrow.inner();
-    if let Some(expected_escrow) = expected_escrow {
-        if &stored_escrow != expected_escrow {
-            return Err(ProgramError::Custom(
-                AuctionError::InvalidBundleVerificationDisputeV2State.code(),
-            ));
-        }
+    if let Some(expected_escrow) = expected_escrow
+        && &stored_escrow != expected_escrow
+    {
+        return Err(ProgramError::Custom(
+            AuctionError::InvalidBundleVerificationDisputeV2State.code(),
+        ));
     }
     let round = dispute
         .evidence()

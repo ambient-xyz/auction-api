@@ -15,13 +15,13 @@ type Pubkey = [u8; 32];
 pub enum AuctionV2Instruction {
     #[account(0, name = "payer", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
-    #[account(2, name = "config_policy", mut)]
+    #[account(2, name = "config_policy")]
     #[account(3, name = "system_program")]
     OpenBundleEscrowV2(OpenBundleEscrowV2Args) = 12,
 
     #[account(0, name = "coordinator", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
-    #[account(2, name = "config_policy", mut)]
+    #[account(2, name = "config_policy")]
     #[account(3, name = "winner_vote_account", mut)]
     #[account(4, name = "auction_verifiers", optional)]
     #[account(5, name = "slot_hashes", optional)]
@@ -29,7 +29,7 @@ pub enum AuctionV2Instruction {
 
     #[account(0, name = "authority", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
-    #[account(2, name = "config_policy", mut)]
+    #[account(2, name = "config_policy")]
     #[account(3, name = "bundle_verifier_page", mut, optional)]
     #[account(4, name = "bundle_verification_dispute", optional)]
     PostBundleResultV2(PostBundleResultV2Args) = 14,
@@ -37,17 +37,17 @@ pub enum AuctionV2Instruction {
     /// Page and dispute accounts follow this fixed prefix. See `idl/V2_INTERFACE.md`.
     #[account(0, name = "coordinator", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
-    #[account(2, name = "winner_node", mut)]
-    #[account(3, name = "requester_refund_recipient", mut)]
+    #[account(2, name = "winner_node")]
+    #[account(3, name = "requester_refund_recipient")]
     #[account(4, name = "instructions_sysvar")]
-    #[account(5, name = "config_policy", mut)]
+    #[account(5, name = "config_policy")]
     FinalizeBundleVerificationV2(FinalizeBundleVerificationV2Args) = 15,
 
     #[account(0, name = "bundle_escrow", mut)]
     #[account(1, name = "winner_vote_account", mut)]
     #[account(2, name = "vote_program")]
     #[account(3, name = "vote_authority", mut, sig)]
-    #[account(4, name = "config_policy", mut)]
+    #[account(4, name = "config_policy")]
     ClaimWinnerLstakeV2 = 16,
 
     /// Verifier page accounts follow this fixed prefix. See `idl/V2_INTERFACE.md`.
@@ -55,13 +55,13 @@ pub enum AuctionV2Instruction {
     #[account(1, name = "verifier_vote_account", mut)]
     #[account(2, name = "vote_program")]
     #[account(3, name = "vote_authority", mut, sig)]
-    #[account(4, name = "config_policy", mut)]
+    #[account(4, name = "config_policy")]
     ClaimVerifierLstakeV2 = 17,
 
     /// Dispute settlement accounts may follow this prefix. See `idl/V2_INTERFACE.md`.
     #[account(0, name = "bundle_escrow", mut)]
     #[account(1, name = "requester_refund_recipient", mut)]
-    #[account(2, name = "config_policy", mut)]
+    #[account(2, name = "config_policy")]
     ExpireBundleEscrowV2 = 18,
 
     #[account(0, name = "authority", mut, sig)]
@@ -71,6 +71,7 @@ pub enum AuctionV2Instruction {
 
     #[account(0, name = "authority", mut, sig)]
     #[account(1, name = "config_policy", mut)]
+    #[account(2, name = "mint", optional)]
     SetConfigPolicyV2(SetConfigPolicyV2Args) = 20,
 
     #[account(0, name = "payer", mut, sig)]
@@ -83,7 +84,7 @@ pub enum AuctionV2Instruction {
     #[account(1, name = "bundle_escrow", mut)]
     #[account(2, name = "bundle_verification_dispute", mut)]
     #[account(3, name = "bond_refund_recipient", mut)]
-    #[account(4, name = "config_policy", mut)]
+    #[account(4, name = "config_policy")]
     #[account(5, name = "system_program")]
     #[account(6, name = "auction_verifiers", optional)]
     DisputeBundleVerificationV2(DisputeBundleVerificationV2Args) = 22,
@@ -104,7 +105,7 @@ pub enum AuctionV2Instruction {
 
     #[account(0, name = "payer", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
-    #[account(2, name = "config_policy", mut)]
+    #[account(2, name = "config_policy")]
     #[account(3, name = "system_program")]
     OpenBundleEscrowV4(OpenBundleEscrowV4Args) = 26,
 
@@ -128,7 +129,7 @@ pub enum AuctionV2Instruction {
 
     #[account(0, name = "payer", mut, sig)]
     #[account(1, name = "bundle_escrow", mut)]
-    #[account(2, name = "config_policy", mut)]
+    #[account(2, name = "config_policy")]
     #[account(3, name = "system_program")]
     #[account(4, name = "refund_recipient", mut, optional)]
     OpenPricedBundleEscrowV4(OpenPricedBundleEscrowV4Args) = 30,
@@ -496,7 +497,8 @@ pub struct AccountHeaderV1 {
     pub discriminator: u8,
     pub version: u8,
     #[padding]
-    pub reserved: [u8; 6],
+    pub reserved: [u8; 5],
+    pub flags: u8,
 }
 
 #[derive(borsh::BorshSerialize, ShankType)]
@@ -547,8 +549,12 @@ pub struct RawBundleEscrowV2Data {
     pub verifier_reward_claimed_bitmap: u8,
     pub quorum_verifier_bitmap: u8,
     pub verifier_page_count: u8,
-    /// Bytes 0..2 are the little-endian dispute bond rate in basis points. Byte 2 marks an unpaid ordinary award.
-    pub reserved1: [u8; 4],
+    /// Dispute bond rate in basis points (`100 = 1%`), or zero to use the fixed policy bond.
+    pub paid_dispute_bond_bps: u16,
+    /// Nonzero when an ordinary finalize credited a Flux balance instead of paying immediately.
+    pub ordinary_payout_pending: u8,
+    #[padding]
+    pub reserved1: u8,
     pub verifier_reward_remaining: [u64; 3],
 }
 
@@ -605,8 +611,9 @@ pub struct BundleEscrowV3 {
 pub struct BundleEscrowLifecycleV4Data {
     pub expected_page_count: u8,
     pub allocated_page_bitmap: u8,
-    /// The last four bytes hold the current little-endian dispute round.
-    pub reserved: [u8; 6],
+    #[padding]
+    pub reserved0: [u8; 2],
+    pub dispute_round: u32,
     pub small_credit_mint: Pubkey,
     pub small_credit_amount: u64,
 }
@@ -763,13 +770,16 @@ pub struct BundleVerificationDisputeV2 {
 type PageHashV4 = [u8; 32];
 
 #[derive(ShankType)]
-#[repr(C)]
+#[repr(C, packed)]
 pub struct BundleDisputeEvidenceV4Data {
     pub verification_hash: [u8; 32],
     pub page_hashes: [PageHashV4; 3],
     pub authorized: u8,
-    /// Byte 0 is the bond disposition (0 pending, 1 refundable, 2 forfeited, 3 burned). Bytes 1..5 are the little-endian round.
-    pub reserved: [u8; 7],
+    /// `0 = Pending`, `1 = Refundable`, `2 = Forfeited`, `3 = Burned`.
+    pub bond_disposition: u8,
+    pub dispute_round: u32,
+    #[padding]
+    pub reserved: [u8; 2],
 }
 
 #[derive(ShankAccount)]

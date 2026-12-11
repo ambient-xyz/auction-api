@@ -34,14 +34,30 @@ fn shank_and_codama_cover_every_current_instruction() {
         let tag = ix["discriminant"]["value"].as_u64().unwrap();
         shank_tags.push((tag, ix["name"].as_str().unwrap().to_ascii_lowercase()));
     }
+    let shared_tags = shank["metadata"]["alternateArguments"].as_object().unwrap();
     let mut codama_tags = Vec::new();
     for ix in codama["program"]["instructions"].as_array().unwrap() {
+        let ix_name = ix["name"].as_str().unwrap();
+        let has_shared_tag = shared_tags
+            .keys()
+            .any(|shared| shared.eq_ignore_ascii_case(ix_name));
+        let discriminators = ix["discriminators"].as_array().unwrap();
         assert_eq!(
-            ix["discriminators"],
-            json!([{
+            discriminators[0],
+            json!({
                 "kind": "fieldDiscriminatorNode", "name": "discriminator", "offset": 0,
-            }])
+            })
         );
+        if has_shared_tag {
+            assert_eq!(
+                discriminators.len(),
+                2,
+                "{ix_name} shares a tag and must declare a sizeDiscriminatorNode"
+            );
+            assert_eq!(discriminators[1]["kind"], "sizeDiscriminatorNode");
+        } else {
+            assert_eq!(discriminators.len(), 1, "{ix_name}");
+        }
         let argument = &ix["arguments"][0];
         assert_eq!(argument["name"], "discriminator");
         assert_eq!(argument["type"]["format"], "u8");
@@ -241,11 +257,15 @@ fn shank_layouts_match_rust_wire_offsets() {
         verdict,
         verifier_claimed_bitmap
     );
+    layout!(AccountHeaderV1, discriminator, version, _reserved, flags);
     layout!(
         RawBundleEscrowV2Data,
         bundle_version,
         selected_verifiers,
         winner_reward_claimed,
+        paid_dispute_bond_bps,
+        ordinary_payout_pending,
+        _reserved1,
         verifier_reward_remaining
     );
     layout!(BundleEscrowV2ReservedData, winner_auction_credits);
@@ -334,7 +354,8 @@ fn shank_layouts_match_rust_wire_offsets() {
         BundleEscrowLifecycleV4Data,
         expected_page_count,
         allocated_page_bitmap,
-        _reserved,
+        _reserved0,
+        dispute_round,
         small_credit_mint,
         small_credit_amount
     );
@@ -362,6 +383,8 @@ fn shank_layouts_match_rust_wire_offsets() {
         verification_hash,
         page_hashes,
         authorized,
+        bond_disposition,
+        dispute_round,
         _reserved
     );
     layout!(SealBundlePricingArgs, _reserved);
@@ -478,7 +501,7 @@ fn fixed_accounts_match_rust_order_and_permissions() {
         OpenBundleEscrowV2Accounts {
             payer: SIGN_WRITE,
             bundle_escrow: WRITE,
-            config_policy: WRITE,
+            config_policy: READ,
             system_program: READ,
         }
     );
@@ -514,7 +537,7 @@ fn fixed_accounts_match_rust_order_and_permissions() {
         OpenBundleEscrowV2Accounts {
             payer: SIGN_WRITE,
             bundle_escrow: WRITE,
-            config_policy: WRITE,
+            config_policy: READ,
             system_program: READ,
         }
     );
@@ -614,6 +637,7 @@ fn optional_accounts_form_an_ordered_trailing_group() {
             "SelectBundleVerifiersV2",
             &[("selectionAccount", true), ("bondRefundRecipient", true)],
         ),
+        ("SetConfigPolicyV2", &[("mint", false)][..]),
     ] {
         let codama_ix = instruction(&codama["program"]["instructions"], name);
         assert_eq!(codama_ix["optionalAccountStrategy"], "omitted");
@@ -682,4 +706,99 @@ fn independent_claims_can_omit_the_wallet_in_front_of_a_required_account() {
             }
         }
     }
+}
+
+#[test]
+fn idl_marks_readonly_accounts_and_optional_policy_mint() {
+    let (shank, codama) = idls();
+    let readonly_policy_instructions = [
+        "openBundleEscrowV2",
+        "openBundleEscrowV4",
+        "openPricedBundleEscrowV4",
+        "commitAuctionSettlementV2",
+        "postBundleResultV2",
+        "finalizeBundleVerificationV2",
+        "claimWinnerLstakeV2",
+        "claimVerifierLstakeV2",
+        "expireBundleEscrowV2",
+        "disputeBundleVerificationV2",
+    ];
+    for name in readonly_policy_instructions {
+        let shank_ix = instruction(&shank["instructions"], name);
+        let shank_policy = shank_ix["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|acc| acc["name"] == "configPolicy")
+            .unwrap_or_else(|| panic!("Shank {name} missing configPolicy"));
+        assert_eq!(
+            shank_policy["isMut"], false,
+            "Shank {name}.configPolicy must be read-only"
+        );
+
+        let codama_ix = instruction(&codama["program"]["instructions"], name);
+        let codama_policy = codama_ix["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|acc| acc["name"] == "configPolicy")
+            .unwrap_or_else(|| panic!("Codama {name} missing configPolicy"));
+        assert_eq!(
+            codama_policy["isWritable"], false,
+            "Codama {name}.configPolicy must be read-only"
+        );
+    }
+
+    for field in ["winnerNode", "requesterRefundRecipient"] {
+        let shank_acc = instruction(&shank["instructions"], "finalizeBundleVerificationV2")
+            ["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|acc| acc["name"] == field)
+            .unwrap();
+        assert_eq!(
+            shank_acc["isMut"], false,
+            "Shank finalizeBundleVerificationV2.{field} must be read-only"
+        );
+
+        let codama_acc = instruction(
+            &codama["program"]["instructions"],
+            "finalizeBundleVerificationV2",
+        )["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|acc| acc["name"] == field)
+            .unwrap();
+        assert_eq!(
+            codama_acc["isWritable"], false,
+            "Codama finalizeBundleVerificationV2.{field} must be read-only"
+        );
+    }
+
+    let shank_set_policy = instruction(&shank["instructions"], "setConfigPolicyV2");
+    let shank_mint = shank_set_policy["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|acc| acc["name"] == "mint");
+    assert!(
+        shank_mint.is_some(),
+        "Shank setConfigPolicyV2 must declare optional mint account"
+    );
+    let shank_mint = shank_mint.unwrap();
+    assert_eq!(shank_mint["isOptional"], true);
+    assert_eq!(shank_mint["isMut"], false);
+
+    let codama_set_policy = instruction(&codama["program"]["instructions"], "setConfigPolicyV2");
+    assert_eq!(codama_set_policy["optionalAccountStrategy"], "omitted");
+    let codama_mint = codama_set_policy["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|acc| acc["name"] == "mint")
+        .expect("Codama setConfigPolicyV2 must declare optional mint account");
+    assert_eq!(codama_mint["isOptional"], true);
+    assert_eq!(codama_mint["isWritable"], false);
 }

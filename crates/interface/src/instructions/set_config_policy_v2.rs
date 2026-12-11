@@ -41,10 +41,10 @@ impl<'a> TryFrom<&'a [AccountInfo]> for SetConfigPolicyV2InstructionAccounts<'a>
         }
 
         let mint = accounts.get(2);
-        if let Some(mint) = mint {
-            if mint.is_writable() || mint.is_signer() || mint.executable() {
-                return Err(ProgramError::InvalidArgument);
-            }
+        if let Some(mint) = mint
+            && (mint.is_writable() || mint.is_signer() || mint.executable())
+        {
+            return Err(ProgramError::InvalidArgument);
         }
 
         Ok(Self {

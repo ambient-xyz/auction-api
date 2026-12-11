@@ -52,10 +52,10 @@ impl<'a> TryFrom<&'a [AccountInfo]> for SelectBundleVerifiersV2InstructionAccoun
                 )?;
             }
         }
-        if let Some(bond_refund_recipient) = account_infos.bond_refund_recipient {
-            if !bond_refund_recipient.is_writable() {
-                return Err(ProgramError::InvalidArgument);
-            }
+        if let Some(bond_refund_recipient) = account_infos.bond_refund_recipient
+            && !bond_refund_recipient.is_writable()
+        {
+            return Err(ProgramError::InvalidArgument);
         }
 
         super::validate_verifier_selection_accounts(

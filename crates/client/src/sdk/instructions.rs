@@ -54,7 +54,7 @@ fn build_post_bundle_result_v2_instruction(
     let account_metas = PostBundleResultV2Accounts {
         authority: &AccountMeta::new(authority, true),
         bundle_escrow: &AccountMeta::new(bundle_escrow, false),
-        config_policy: &AccountMeta::new(config_policy, false),
+        config_policy: &AccountMeta::new_readonly(config_policy, false),
         bundle_verifier_page: bundle_verifier_page_meta.as_ref(),
         bundle_verification_dispute: None,
     };
@@ -204,23 +204,37 @@ fn empty_set_config_policy_v2_args(patch_kind: ConfigPolicyV2PatchKind) -> SetCo
     }
 }
 
+fn set_config_policy_v2_with_args_and_mint(
+    target_program_id: Pubkey,
+    authority: Pubkey,
+    mint: Option<Pubkey>,
+    args: impl InstructionBytes,
+) -> Instruction {
+    let config_policy = find_config_policy_v2(target_program_id);
+
+    let mut accounts = SetConfigPolicyV2Accounts {
+        authority: &AccountMeta::new(authority, true),
+        config_policy: &AccountMeta::new(config_policy, false),
+    }
+    .iter_owned()
+    .collect::<Vec<_>>();
+    if let Some(mint) = mint {
+        accounts.push(AccountMeta::new_readonly(mint, false));
+    }
+
+    Instruction {
+        program_id: target_program_id,
+        data: args.to_bytes(),
+        accounts,
+    }
+}
+
 fn set_config_policy_v2_with_args(
     target_program_id: Pubkey,
     authority: Pubkey,
     args: impl InstructionBytes,
 ) -> Instruction {
-    let config_policy = find_config_policy_v2(target_program_id);
-
-    let account_metas = SetConfigPolicyV2Accounts {
-        authority: &AccountMeta::new(authority, true),
-        config_policy: &AccountMeta::new(config_policy, false),
-    };
-
-    Instruction {
-        program_id: target_program_id,
-        data: args.to_bytes(),
-        accounts: account_metas.iter_owned().collect::<Vec<_>>(),
-    }
+    set_config_policy_v2_with_args_and_mint(target_program_id, authority, None, args)
 }
 
 pub fn set_config_policy_v2_flags(
@@ -375,6 +389,25 @@ pub fn set_config_policy_v2_small_credit_settings(
     set_config_policy_v2_with_args(
         target_program_id,
         authority,
+        SetConfigPolicySmallV3Args {
+            small_credit_enabled: u8::from(enabled),
+            authority: mint.to_bytes().into(),
+            ..empty_set_config_policy_small_v3_args(ConfigPolicyV2PatchKind::SMALL_CREDIT_SETTINGS)
+        },
+    )
+}
+
+/// Updates V4 Small credit settings and passes the optional read-only `mint` account for validation.
+pub fn set_config_policy_v2_small_credit_settings_with_mint(
+    target_program_id: Pubkey,
+    authority: Pubkey,
+    enabled: bool,
+    mint: Pubkey,
+) -> Instruction {
+    set_config_policy_v2_with_args_and_mint(
+        target_program_id,
+        authority,
+        Some(mint),
         SetConfigPolicySmallV3Args {
             small_credit_enabled: u8::from(enabled),
             authority: mint.to_bytes().into(),
@@ -622,23 +655,23 @@ pub fn commit_auction_settlement_v2(
     clearing_price_per_output_token: u64,
 ) -> Instruction {
     let config_policy = find_config_policy_v2(target_program_id);
-    let account_metas = CommitAuctionSettlementV2Accounts {
-        coordinator: &AccountMeta::new(coordinator, true),
-        bundle_escrow: &AccountMeta::new(bundle_escrow, false),
-        config_policy: &AccountMeta::new(config_policy, false),
-        winner_vote_account: &AccountMeta::new(winner_vote_account, false),
-    };
-
-    Instruction {
-        program_id: target_program_id,
-        data: CommitAuctionSettlementV2Args {
-            auction_hash,
-            winner_node_pubkey: winner_node_pubkey.to_bytes(),
-            clearing_price_per_output_token,
-        }
-        .to_bytes(),
-        accounts: account_metas.iter_owned().collect::<Vec<_>>(),
+    let mut instruction = crate::generated::instructions::CommitAuctionSettlementV2 {
+        coordinator,
+        bundle_escrow,
+        config_policy,
+        winner_vote_account,
+        auction_verifiers: None,
+        slot_hashes: None,
     }
+    .instruction(
+        crate::generated::instructions::CommitAuctionSettlementV2InstructionArgs {
+            auction_hash,
+            winner_node_pubkey,
+            clearing_price_per_output_token,
+        },
+    );
+    instruction.program_id = target_program_id;
+    instruction
 }
 
 /// Complete a deployed SmallV3 escrow with immediate verifier selection.
@@ -956,24 +989,27 @@ pub fn finalize_bundle_verification_v2_with_args(
     remaining_accounts: &[AccountMeta],
 ) -> Instruction {
     let config_policy = find_config_policy_v2(target_program_id);
-    let account_metas = FinalizeBundleVerificationV2Accounts {
-        coordinator: &AccountMeta::new(coordinator, true),
-        bundle_escrow: &AccountMeta::new(bundle_escrow, false),
-        winner_node: &AccountMeta::new(winner_node, false),
-        requester_refund_recipient: &AccountMeta::new(requester_refund_recipient, false),
-        instructions_sysvar: &AccountMeta::new_readonly(
-            solana_sdk::sysvar::instructions::ID,
-            false,
-        ),
-        remaining_accounts,
-        config_policy: &AccountMeta::new(config_policy, false),
-    };
-
-    Instruction {
-        program_id: target_program_id,
-        data: args.to_bytes(),
-        accounts: account_metas.iter_owned().collect::<Vec<_>>(),
+    let mut instruction = crate::generated::instructions::FinalizeBundleVerificationV2 {
+        coordinator,
+        bundle_escrow,
+        winner_node,
+        requester_refund_recipient,
+        instructions_sysvar: solana_sdk::sysvar::instructions::ID,
+        config_policy,
     }
+    .instruction_with_remaining_accounts(
+        crate::generated::instructions::FinalizeBundleVerificationV2InstructionArgs {
+            verification_hash: args.verification_hash,
+            accepted_output_tokens: args.accepted_output_tokens,
+            winner_payout_lamports: args.winner_payout_lamports,
+            verdict: u8::from(args.verdict),
+            quorum_verifier_bitmap: args.quorum_verifier_bitmap,
+            reserved: args._reserved,
+        },
+        remaining_accounts,
+    );
+    instruction.program_id = target_program_id;
+    instruction
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1062,7 +1098,7 @@ pub fn dispute_bundle_verification_v2(
         bundle_escrow: &AccountMeta::new(bundle_escrow, false),
         bundle_verification_dispute: &AccountMeta::new(bundle_verification_dispute, false),
         bond_refund_recipient: &AccountMeta::new(bond_refund_recipient, false),
-        config_policy: &AccountMeta::new(config_policy, false),
+        config_policy: &AccountMeta::new_readonly(config_policy, false),
         system_program: &AccountMeta::new_readonly(
             Pubkey::new_from_array(system_program::ID.to_bytes()),
             false,
@@ -1310,22 +1346,16 @@ pub fn claim_winner_lstake_v2(
     vote_authority: Pubkey,
 ) -> Instruction {
     let config_policy = find_config_policy_v2(target_program_id);
-    let account_metas = ClaimWinnerLstakeV2Accounts {
-        bundle_escrow: &AccountMeta::new(bundle_escrow, false),
-        winner_vote_account: &AccountMeta::new(winner_vote_account, false),
-        vote_program: &AccountMeta::new_readonly(
-            Pubkey::new_from_array(vote::ID.to_bytes()),
-            false,
-        ),
-        vote_authority: &AccountMeta::new(vote_authority, true),
-        config_policy: &AccountMeta::new(config_policy, false),
-    };
-
-    Instruction {
-        program_id: target_program_id,
-        data: ClaimWinnerLstakeV2Args {}.to_bytes(),
-        accounts: account_metas.iter_owned().collect::<Vec<_>>(),
+    let mut instruction = crate::generated::instructions::ClaimWinnerLstakeV2 {
+        bundle_escrow,
+        winner_vote_account,
+        vote_program: Pubkey::new_from_array(vote::ID.to_bytes()),
+        vote_authority,
+        config_policy,
     }
+    .instruction();
+    instruction.program_id = target_program_id;
+    instruction
 }
 
 pub fn claim_verifier_lstake_v2(
@@ -1340,23 +1370,16 @@ pub fn claim_verifier_lstake_v2(
         .map(|page| AccountMeta::new(*page, false))
         .collect();
     let config_policy = find_config_policy_v2(target_program_id);
-    let account_metas = ClaimVerifierLstakeV2Accounts {
-        bundle_escrow: &AccountMeta::new(bundle_escrow, false),
-        verifier_vote_account: &AccountMeta::new(verifier_vote_account, false),
-        vote_program: &AccountMeta::new_readonly(
-            Pubkey::new_from_array(vote::ID.to_bytes()),
-            false,
-        ),
-        vote_authority: &AccountMeta::new(vote_authority, true),
-        bundle_verifier_pages: &page_accounts,
-        config_policy: &AccountMeta::new(config_policy, false),
-    };
-
-    Instruction {
-        program_id: target_program_id,
-        data: ClaimVerifierLstakeV2Args {}.to_bytes(),
-        accounts: account_metas.iter_owned().collect::<Vec<_>>(),
+    let mut instruction = crate::generated::instructions::ClaimVerifierLstakeV2 {
+        bundle_escrow,
+        verifier_vote_account,
+        vote_program: Pubkey::new_from_array(vote::ID.to_bytes()),
+        vote_authority,
+        config_policy,
     }
+    .instruction_with_remaining_accounts(&page_accounts);
+    instruction.program_id = target_program_id;
+    instruction
 }
 
 pub fn expire_bundle_escrow_v2(
@@ -1365,18 +1388,14 @@ pub fn expire_bundle_escrow_v2(
     requester_refund_recipient: Pubkey,
 ) -> Instruction {
     let config_policy = find_config_policy_v2(target_program_id);
-    let account_metas = ExpireBundleEscrowV2Accounts {
-        bundle_escrow: &AccountMeta::new(bundle_escrow, false),
-        requester_refund_recipient: &AccountMeta::new(requester_refund_recipient, false),
-        config_policy: &AccountMeta::new(config_policy, false),
-        remaining_accounts: &[],
-    };
-
-    Instruction {
-        program_id: target_program_id,
-        data: ExpireBundleEscrowV2Args {}.to_bytes(),
-        accounts: account_metas.iter_owned().collect::<Vec<_>>(),
+    let mut instruction = crate::generated::instructions::ExpireBundleEscrowV2 {
+        bundle_escrow,
+        requester_refund_recipient,
+        config_policy,
     }
+    .instruction();
+    instruction.program_id = target_program_id;
+    instruction
 }
 
 pub fn expire_disputed_bundle_escrow_v2(
@@ -1396,18 +1415,14 @@ pub fn expire_disputed_bundle_escrow_v2(
     if let Some(winner_node) = winner_node {
         remaining_accounts.push(AccountMeta::new(winner_node, false));
     }
-    let account_metas = ExpireBundleEscrowV2Accounts {
-        bundle_escrow: &AccountMeta::new(bundle_escrow, false),
-        requester_refund_recipient: &AccountMeta::new(requester_refund_recipient, false),
-        config_policy: &AccountMeta::new(config_policy, false),
-        remaining_accounts: &remaining_accounts,
-    };
-
-    Instruction {
-        program_id: target_program_id,
-        data: ExpireBundleEscrowV2Args {}.to_bytes(),
-        accounts: account_metas.iter_owned().collect::<Vec<_>>(),
+    let mut instruction = crate::generated::instructions::ExpireBundleEscrowV2 {
+        bundle_escrow,
+        requester_refund_recipient,
+        config_policy,
     }
+    .instruction_with_remaining_accounts(&remaining_accounts);
+    instruction.program_id = target_program_id;
+    instruction
 }
 
 pub fn close_bundle_verifier_page_v4(

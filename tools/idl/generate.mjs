@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderReference } from './reference.mjs';
 import { rootNodeFromAnchor } from '@codama/nodes-from-anchor';
+import { getRenderMapVisitor } from '@codama/renderers-rust';
 import {
   accountLinkNode,
   accountNode,
@@ -21,6 +22,7 @@ import {
   instructionRemainingAccountsNode,
   numberTypeNode,
   numberValueNode,
+  pascalCase,
   pdaLinkNode,
   pdaNode,
   pdaSeedValueNode,
@@ -42,7 +44,8 @@ const outputRoot = outIndex === -1 ? root : resolve(args[outIndex + 1]);
 const temporary = mkdtempSync(join(tmpdir(), 'ambient-auction-v2-idl-'));
 const rawPath = join(temporary, 'shank.json');
 const generated = spawnSync(
-  'cargo', ['run', '--quiet', '--locked', '--features', 'idl', '--example', 'generate_v2_idl', '--', rawPath],
+  'cargo',
+  ['run', '--offline', '--quiet', '--locked', '--features', 'idl', '--example', 'generate_v2_idl', '--', rawPath],
   { cwd: root, stdio: 'inherit' },
 );
 if (generated.status !== 0) process.exit(generated.status ?? 1);
@@ -216,10 +219,32 @@ const instructionsWithOmittedOptionals = new Set([
   'selectBundleVerifiersV2',
   'postBundleResultV2',
   'disputeBundleVerificationV2',
+  'setConfigPolicyV2',
 ]);
 // Alternate payloads can nest their ordinary arguments. Keep the ordinary builders flat.
+const definedTypesByName = new Map(source.program.definedTypes.map((type) => [type.name, type.type]));
 const argumentFields = new Map(source.program.definedTypes
   .map((type) => [type.name, type.type.fields]));
+const NUMBER_SIZES = { u8: 1, i8: 1, u16: 2, i16: 2, u32: 4, i32: 4, u64: 8, i64: 8, u128: 16, i128: 16 };
+function typeByteSize(node) {
+  switch (node.kind) {
+    case 'numberTypeNode':
+      return NUMBER_SIZES[node.format];
+    case 'publicKeyTypeNode':
+      return 32;
+    case 'fixedSizeTypeNode':
+      return node.size;
+    case 'arrayTypeNode':
+      return node.count.value * typeByteSize(node.item);
+    case 'structTypeNode':
+      return node.fields.reduce((sum, field) => sum + typeByteSize(field.type), 0);
+    case 'definedTypeLinkNode':
+      return typeByteSize(definedTypesByName.get(node.name));
+    default:
+      throw new Error(`Unsupported fixed-size node ${node.kind}`);
+  }
+}
+
 const fixedAddresses = {
   incinerator: '1nc1nerator11111111111111111111111111111111',
   voteProgram: 'Vote111111111111111111111111111111111111111',
@@ -260,15 +285,19 @@ function accountDefault(instruction, name) {
   }
 }
 
-const instructions = source.program.instructions.map(instruction => {
+const instructions = source.program.instructions.map((instruction) => {
   const { name } = instruction;
   const updated = { ...instruction };
-  updated.arguments = instruction.arguments.flatMap(argument => {
+  updated.arguments = instruction.arguments.flatMap((argument) => {
     if (argument.type.kind === 'definedTypeLinkNode' && argument.type.name === name + 'Args') {
-      return argumentFields.get(argument.type.name).map(field => instructionArgumentNode(field));
+      return argumentFields.get(argument.type.name).map((field) => instructionArgumentNode(field));
     }
     return [argument];
   });
+  if (Object.hasOwn(shank.metadata.alternateArguments, pascalCase(name))) {
+    const totalBytes = updated.arguments.reduce((sum, arg) => sum + typeByteSize(arg.type), 0);
+    updated.discriminators = [...(instruction.discriminators ?? []), sizeDiscriminatorNode(totalBytes)];
+  }
   const verifierClaim = name === 'claimVerifierLstakeV2';
   if (verifierClaim || name === 'sealBundlePricing') {
     updated.remainingAccounts = [instructionRemainingAccountsNode(argumentValueNode('bundleVerifierPages'), {
@@ -277,7 +306,7 @@ const instructions = source.program.instructions.map(instruction => {
   }
   if (instructionsWithOmittedOptionals.has(name)) updated.optionalAccountStrategy = 'omitted';
 
-  updated.accounts = instruction.accounts.map(account => {
+  updated.accounts = instruction.accounts.map((account) => {
     const resolved = { ...account };
     const defaultValue = accountDefault(name, account.name);
     if (defaultValue) resolved.defaultValue = defaultValue;
@@ -301,15 +330,74 @@ const codama = {
   },
 };
 
+function rewriteSolanaAddressToPubkey(rustSource) {
+  return rustSource
+    .replaceAll(
+      'use solana_address::{address, Address};',
+      'use solana_pubkey::{pubkey as address, Pubkey as Address};',
+    )
+    .replaceAll('use solana_address::Address;', 'use solana_pubkey::Pubkey as Address;')
+    .replaceAll('solana_address::error::AddressError', 'solana_pubkey::PubkeyError')
+    .replaceAll('solana_address::address!', 'solana_pubkey::pubkey!')
+    .replaceAll('solana_address::Address', 'solana_pubkey::Pubkey')
+    .replaceAll('use solana_address;', 'use solana_pubkey;');
+}
+
+function formatRustSource(relPath, rustSource) {
+  const formatted = spawnSync('rustfmt', ['--edition', '2024'], {
+    input: rustSource,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (formatted.status !== 0) {
+    throw new Error(`rustfmt failed for ${relPath}: ${formatted.stderr ?? ''}`);
+  }
+  return formatted.stdout;
+}
+
+function collectFiles(directory) {
+  if (!existsSync(directory)) return [];
+  const results = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const full = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectFiles(full));
+    } else {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
 const outputs = new Map([
   [join(outputRoot, 'idl', 'ambient_auction_v2.json'), `${JSON.stringify(shank, null, 2)}\n`],
   [join(outputRoot, 'codama', 'ambient_auction_v2.json'), `${JSON.stringify(codama, null, 2)}\n`],
   [join(outputRoot, 'idl', 'REFERENCE.md'), renderReference(shank, codama)],
 ]);
 
+const generatedRustDir = join(outputRoot, 'crates', 'client', 'src', 'generated');
+const rustRenderMap = createFromRoot(codama).accept(getRenderMapVisitor({ anchorTraits: false }));
+for (const [relPath, fragment] of rustRenderMap.entries()) {
+  if (!fragment) continue;
+  const rawRust = typeof fragment === 'string' ? fragment : fragment.content;
+  const formattedRust = formatRustSource(relPath, rewriteSolanaAddressToPubkey(rawRust));
+  outputs.set(join(generatedRustDir, relPath), formattedRust);
+}
+
+if (check) {
+  for (const existingPath of collectFiles(generatedRustDir)) {
+    if (!outputs.has(existingPath)) {
+      console.error(`${existingPath} is an unexpected generated file; run pnpm idl`);
+      process.exitCode = 1;
+    }
+  }
+} else if (existsSync(generatedRustDir)) {
+  rmSync(generatedRustDir, { recursive: true, force: true });
+}
+
 for (const [path, contents] of outputs) {
   if (check) {
-    if (readFileSync(path, 'utf8') !== contents) {
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== contents) {
       console.error(`${path} is stale; run pnpm idl`);
       process.exitCode = 1;
     }

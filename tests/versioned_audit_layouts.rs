@@ -101,12 +101,13 @@ fn evidence_hash_excludes_rent_and_pricing_metadata() {
         assert!(BundleVerifierPageV2::default().write_bytes_with_layout(&mut bytes, version));
         let original = bundle_verifier_page_hash_bytes(&bytes).unwrap().to_vec();
         if version == AccountLayoutVersion::V4 {
-            let mut page = BundleVerifierPageV2::from_bytes_mut(&mut bytes).unwrap();
-            page.lifecycle_mut().unwrap().funder = [7; 32].into();
-            page.lifecycle_mut().unwrap().settlement_deadline_slot = 123;
-            page.pricing_mut().unwrap().pricing_entry_count = 1;
-            page.pricing_mut().unwrap().pricing_entries[0].price_per_output_token = 9;
-            drop(page);
+            {
+                let mut page = BundleVerifierPageV2::from_bytes_mut(&mut bytes).unwrap();
+                page.lifecycle_mut().unwrap().funder = [7; 32].into();
+                page.lifecycle_mut().unwrap().settlement_deadline_slot = 123;
+                page.pricing_mut().unwrap().pricing_entry_count = 1;
+                page.pricing_mut().unwrap().pricing_entries[0].price_per_output_token = 9;
+            }
             assert_eq!(bundle_verifier_page_hash_bytes(&bytes).unwrap(), original);
             for index in 0..6 {
                 BundleVerifierPageV2::from_bytes_mut(&mut bytes)
