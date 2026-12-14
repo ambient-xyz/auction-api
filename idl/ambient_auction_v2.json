@@ -538,6 +538,24 @@
         ],
         "kind": "struct"
       }
+    },
+    {
+      "name": "ReplayClassRemovalV1",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "removalSeq",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
     }
   ],
   "constants": [
@@ -580,6 +598,11 @@
       "name": "MINER_FLUX_BALANCE_ACCOUNT_SIZE",
       "type": "u64",
       "value": "24"
+    },
+    {
+      "name": "REPLAY_CLASS_REMOVAL_V1_ACCOUNT_SIZE",
+      "type": "u64",
+      "value": "16"
     },
     {
       "name": "ACCOUNT_LAYOUT_VERSION_V1",
@@ -635,6 +658,11 @@
       "name": "MINER_FLUX_BALANCE_SEED",
       "type": "string",
       "value": "\"miner_flux_balance\""
+    },
+    {
+      "name": "REPLAY_CLASS_REMOVAL_V1_SEED",
+      "type": "string",
+      "value": "\"replay_class_removal_v1\""
     },
     {
       "name": "LAMPORTS_PER_AMB",
@@ -2205,6 +2233,20 @@
         ],
         "pda": "minerFluxBalance",
         "size": 24
+      },
+      "replayClassRemovalV1": {
+        "header": [
+          14,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "pda": "replayClassRemovalV1",
+        "size": 16
       }
     },
     "address": "Auction111111111111111111111111111111111111",
@@ -2282,6 +2324,16 @@
         0,
         0,
         0
+      ],
+      "replayClassRemovalV1": [
+        14,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
       ]
     },
     "pdas": [
@@ -2329,6 +2381,14 @@
         "seeds": [
           "miner_flux_balance",
           "miner"
+        ]
+      },
+      {
+        "name": "replayClassRemovalV1",
+        "seeds": [
+          "replay_class_removal_v1",
+          "class_id",
+          "node_pubkey"
         ]
       }
     ]

@@ -2,8 +2,8 @@ use ambient_auction_api::{
     error::AuctionError, idl::constants::PROGRAM_ID, AccountDiscriminator, AccountLayoutVersion,
     ConfigPolicyV2, MinerFluxBalance, RawBundleEscrowV2Data as Escrow,
     RawBundleVerificationDisputeV2Data as Dispute, RawBundleVerifierPageV2Data as Page,
-    LAMPORTS_PER_AMB, MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES, MAX_VERIFIERS_PER_AUCTION,
-    MICRO_LAMPORTS_PER_LAMPORT,
+    ReplayClassRemovalV1, LAMPORTS_PER_AMB, MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES,
+    MAX_VERIFIERS_PER_AUCTION, MICRO_LAMPORTS_PER_LAMPORT,
 };
 use serde_json::{json, Map, Value};
 use shank_idl::{extract_idl, ParseIdlOpts};
@@ -59,6 +59,14 @@ fn account_layouts() -> Map<String, Value> {
         "pda": "minerFluxBalance", "size": MinerFluxBalance::LEN, "header": bytemuck::bytes_of(&header),
     }));
     layouts.insert(
+        "replayClassRemovalV1".into(),
+        json!({
+            "pda": "replayClassRemovalV1",
+            "size": ReplayClassRemovalV1::LEN,
+            "header": bytemuck::bytes_of(&ReplayClassRemovalV1::HEADER),
+        }),
+    );
+    layouts.insert(
         "configPolicyV2".into(),
         json!({
             "pda": "configPolicyV2", "size": ConfigPolicyV2::LEN,
@@ -99,6 +107,7 @@ fn main() {
         seed!(BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED),
         seed!(BUNDLE_VERIFICATION_DISPUTE_V2_SEED),
         seed!(MINER_FLUX_BALANCE_SEED),
+        seed!(REPLAY_CLASS_REMOVAL_V1_SEED),
         {"name": "LAMPORTS_PER_AMB", "type": "u64", "value": LAMPORTS_PER_AMB.to_string()},
         {"name": "MICRO_LAMPORTS_PER_LAMPORT", "type": "u32", "value": MICRO_LAMPORTS_PER_LAMPORT.to_string()},
     ]);

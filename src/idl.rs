@@ -808,6 +808,15 @@ pub struct ConfigPolicyV2 {
     pub reserved_tail: [u8; 16],
 }
 
+/// PDA seeds: `replay_class_removal_v1`, 32-byte class ID, verifier node public key.
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct ReplayClassRemovalV1 {
+    pub header: AccountHeaderV1,
+    /// An initialized account must have a positive removal count.
+    pub removal_seq: u64,
+}
+
 #[derive(ShankType)]
 #[repr(C)]
 pub struct ReservedWordV2 {
