@@ -11,6 +11,9 @@ Miner credits and withdrawals use tags 41 and 42. Independent requester and bond
 ## Building an instruction
 
 Instruction data starts with a one-byte tag. An alternate argument format uses the same tag.
+Codama distinguishes the formats of tags 14, 19, 20, 22, and 31 by the total byte length.
+Each alternate builder uses the [argument type name](REFERENCE.md#alternate-argument-formats) without the `Args` suffix.
+Supply the dispute address for `DisputeBundleVerificationV2Round` and the page address for `PostFluxBundlePricing`.
 Select the format used by the escrow and program revision. For Flux finalization, serialize the exact payout the verifiers signed, including a zero fractional remainder.
 [Argument types](../src/instruction/mod.rs) · [Flux finalization encoding](../src/instruction/finalize_bundle_verification_v2.rs)
 
@@ -32,6 +35,12 @@ Round zero uses the original dispute address. For a positive round, append its f
 Select a versioned layout by account kind, version, and byte length.
 Two supported V4 escrow sizes share a header. The same applies to V4 verifier pages.
 The configuration policy has no header. Identify it by its program owner, derived address, and size.
+
+Both V4 escrow sizes store six bytes at offsets 570 through 575 in `lifecycle.disputeRoundBytes`.
+Use the program revision to select the round. The account header and length cannot distinguish these layouts.
+Read a little-endian `u32` from the first four bytes before replay support or the last four bytes with replay support.
+The generated Rust client exposes `pre_replay_dispute_round()` and `replay_dispute_round()`.
+The account decoder prints both interpretations as `pre_replay_dispute_round` and `replay_dispute_round`.
 
 Derive the miner balance address with the target program ID and miner public key.
 The miner signs to withdraw whole lamports. The program leaves the fractional earnings in that account.

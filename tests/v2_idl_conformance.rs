@@ -34,13 +34,24 @@ fn shank_and_codama_cover_every_current_instruction() {
         let tag = ix["discriminant"]["value"].as_u64().unwrap();
         shank_tags.push((tag, ix["name"].as_str().unwrap().to_ascii_lowercase()));
     }
-    let shared_tags = shank["metadata"]["alternateArguments"].as_object().unwrap();
+    let mut expected_codama = expected.clone();
+    for (name, alternates) in shank["metadata"]["alternateArguments"].as_object().unwrap() {
+        let tag = instruction(&shank["instructions"], name)["discriminant"]["value"]
+            .as_u64()
+            .unwrap();
+        for alternate in alternates.as_array().unwrap() {
+            let name = alternate.as_str().unwrap().strip_suffix("Args").unwrap();
+            expected_codama.push((tag, name.to_ascii_lowercase()));
+        }
+    }
+    expected_codama.sort();
     let mut codama_tags = Vec::new();
     for ix in codama["program"]["instructions"].as_array().unwrap() {
         let ix_name = ix["name"].as_str().unwrap();
-        let has_shared_tag = shared_tags
-            .keys()
-            .any(|shared| shared.eq_ignore_ascii_case(ix_name));
+        let tag = ix["arguments"][0]["defaultValue"]["number"]
+            .as_u64()
+            .unwrap();
+        let has_shared_tag = expected_codama.iter().filter(|(t, _)| *t == tag).count() > 1;
         let discriminators = ix["discriminators"].as_array().unwrap();
         assert_eq!(
             discriminators[0],
@@ -55,14 +66,20 @@ fn shank_and_codama_cover_every_current_instruction() {
                 "{ix_name} shares a tag and must declare a sizeDiscriminatorNode"
             );
             assert_eq!(discriminators[1]["kind"], "sizeDiscriminatorNode");
+            let (_, _, size) = api::INSTRUCTION_PAYLOADS
+                .iter()
+                .find(|(ix, payload, _)| {
+                    *ix as u64 == tag && payload.eq_ignore_ascii_case(&format!("{ix_name}Args"))
+                })
+                .unwrap();
+            assert_eq!(discriminators[1]["size"], size + 1, "{ix_name}");
         } else {
             assert_eq!(discriminators.len(), 1, "{ix_name}");
         }
         let argument = &ix["arguments"][0];
         assert_eq!(argument["name"], "discriminator");
         assert_eq!(argument["type"]["format"], "u8");
-        let tag = argument["defaultValue"]["number"].as_u64().unwrap();
-        codama_tags.push((tag, ix["name"].as_str().unwrap().to_ascii_lowercase()));
+        codama_tags.push((tag, ix_name.to_ascii_lowercase()));
     }
     shank_tags.sort();
     codama_tags.sort();
@@ -71,7 +88,7 @@ fn shank_and_codama_cover_every_current_instruction() {
         "Shank instructions must cover the Rust API"
     );
     assert_eq!(
-        codama_tags, expected,
+        codama_tags, expected_codama,
         "Codama instructions must cover the Rust API"
     );
 }
@@ -354,8 +371,7 @@ fn shank_layouts_match_rust_wire_offsets() {
         BundleEscrowLifecycleV4Data,
         expected_page_count,
         allocated_page_bitmap,
-        _reserved0,
-        dispute_round,
+        dispute_round_bytes,
         small_credit_mint,
         small_credit_amount
     );

@@ -19,6 +19,27 @@ use solana_sdk::{
 };
 
 #[test]
+fn generated_escrows_expose_both_v4_round_layouts() {
+    use crate::accounts::{BundleEscrowV4, BundleEscrowV4Original};
+
+    for (bytes, pre_replay, replay) in [
+        ([2, 0, 0, 0, 0, 0], 2, 0),
+        ([1, 0, 4, 3, 2, 1], 0x03040001, 0x01020304),
+    ] {
+        let mut data = [0; BundleEscrowV4::LEN];
+        data[..2].copy_from_slice(&[8, 4]);
+        data[570..576].copy_from_slice(&bytes);
+        let original =
+            BundleEscrowV4Original::from_bytes(&data[..BundleEscrowV4Original::LEN]).unwrap();
+        let current = BundleEscrowV4::from_bytes(&data).unwrap();
+        for lifecycle in [original.lifecycle, current.lifecycle] {
+            assert_eq!(lifecycle.pre_replay_dispute_round(), pre_replay);
+            assert_eq!(lifecycle.replay_dispute_round(), replay);
+        }
+    }
+}
+
+#[test]
 fn small_v3_settlement_preserves_v2_data_and_adds_readonly_selection_accounts() {
     let program = Pubkey::new_unique();
     let coordinator = Pubkey::new_unique();

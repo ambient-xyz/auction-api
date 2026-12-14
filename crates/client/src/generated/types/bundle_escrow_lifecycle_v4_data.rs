@@ -13,8 +13,7 @@ use solana_pubkey::Pubkey as Address;
 pub struct BundleEscrowLifecycleV4Data {
     pub expected_page_count: u8,
     pub allocated_page_bitmap: u8,
-    pub reserved0: [u8; 2],
-    pub dispute_round: u32,
+    pub dispute_round_bytes: [u8; 6],
     pub small_credit_mint: Address,
     pub small_credit_amount: u64,
 }

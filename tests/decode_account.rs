@@ -28,6 +28,30 @@ fn run_decoder(subcommand: &str, bytes: &[u8]) -> serde_json::Value {
 }
 
 #[test]
+fn bundle_escrow_decoder_shows_both_dispute_round_layouts() {
+    for len in [BundleEscrowV2::LEN_V4_ORIGINAL, BundleEscrowV2::LEN_V4] {
+        let mut bytes = vec![0; BundleEscrowV2::LEN_V4];
+        assert!(
+            BundleEscrowV2::default().write_bytes_with_layout(&mut bytes, AccountLayoutVersion::V4)
+        );
+        bytes.truncate(len);
+        // The program revision determines which of the two overlapping fields applies.
+        bytes[570..576].copy_from_slice(&[2, 0, 0, 0, 0, 0]);
+        let decoded = run_decoder("bundle-escrow-v2", &bytes);
+        assert_eq!(decoded["pre_replay_dispute_round"], 2);
+        assert_eq!(decoded["replay_dispute_round"], 0);
+        assert!(decoded.get("dispute_round").is_none());
+        bytes[570..576].copy_from_slice(&[1, 0, 4, 3, 2, 1]);
+        let decoded = run_decoder("bundle-escrow-v2", &bytes);
+        assert_eq!(decoded["replay_dispute_round"], 0x01020304);
+        assert_eq!(
+            decoded["pages"]["dispute_round_bytes"],
+            serde_json::json!([1, 0, 4, 3, 2, 1])
+        );
+    }
+}
+
+#[test]
 fn bundle_escrow_decoder_includes_versioned_pricing() {
     for (version, has_prices) in [
         (AccountLayoutVersion::V4, true),

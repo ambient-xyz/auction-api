@@ -12,6 +12,7 @@ import {
   accountValueNode,
   argumentValueNode,
   bytesTypeNode,
+  camelCase,
   constantDiscriminatorNode,
   constantNode,
   constantPdaSeedNodeFromString,
@@ -284,16 +285,22 @@ function accountDefault(instruction, name) {
   }
 }
 
-const instructions = source.program.instructions.map((instruction) => {
-  const { name } = instruction;
-  const updated = { ...instruction };
-  updated.arguments = instruction.arguments.flatMap((argument) => {
-    if (argument.type.kind === 'definedTypeLinkNode' && argument.type.name === name + 'Args') {
-      return argumentFields.get(argument.type.name).map((field) => instructionArgumentNode(field));
-    }
-    return [argument];
-  });
-  if (Object.hasOwn(shank.metadata.alternateArguments, pascalCase(name))) {
+function instructionVariants(instruction) {
+  const alternates = shank.metadata.alternateArguments[pascalCase(instruction.name)] ?? [];
+  return [instruction.name, ...alternates.map((type) => camelCase(type.replace(/Args$/, '')))]
+    .map((name) => buildInstruction(instruction, name, alternates.length > 0));
+}
+
+function buildInstruction(instruction, name, sharedTag) {
+  const updated = { ...instruction, name };
+  // Codama already inlines payloads that no other type references. For a shared
+  // tag, keep only the discriminator and read the selected format's own fields.
+  const fields = argumentFields.get(name + 'Args');
+  if (name !== instruction.name && !fields) throw new Error(`Missing alternate payload for ${name}`);
+  if (fields) {
+    updated.arguments = [instruction.arguments[0], ...fields.map((field) => instructionArgumentNode(field))];
+  }
+  if (sharedTag) {
     const totalBytes = updated.arguments.reduce((sum, arg) => sum + typeByteSize(arg.type), 0);
     updated.discriminators = [...(instruction.discriminators ?? []), sizeDiscriminatorNode(totalBytes)];
   }
@@ -303,7 +310,7 @@ const instructions = source.program.instructions.map((instruction) => {
       isWritable: verifierClaim, isSigner: false, isOptional: verifierClaim,
     })];
   }
-  if (instructionsWithOmittedOptionals.has(name)) updated.optionalAccountStrategy = 'omitted';
+  if (instructionsWithOmittedOptionals.has(instruction.name)) updated.optionalAccountStrategy = 'omitted';
 
   updated.accounts = instruction.accounts.map((account) => {
     const resolved = { ...account };
@@ -314,7 +321,9 @@ const instructions = source.program.instructions.map((instruction) => {
     return resolved;
   });
   return updated;
-});
+}
+
+const instructions = source.program.instructions.flatMap(instructionVariants);
 
 const codama = {
   ...source,

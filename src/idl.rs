@@ -611,9 +611,8 @@ pub struct BundleEscrowV3 {
 pub struct BundleEscrowLifecycleV4Data {
     pub expected_page_count: u8,
     pub allocated_page_bitmap: u8,
-    #[padding]
-    pub reserved0: [u8; 2],
-    pub dispute_round: u32,
+    /// Little-endian u32 in bytes 0..4 before replay support or 2..6 with replay support.
+    pub dispute_round_bytes: [u8; 6],
     pub small_credit_mint: Pubkey,
     pub small_credit_amount: u64,
 }

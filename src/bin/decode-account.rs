@@ -41,7 +41,8 @@ fn display_bundle_escrow_v2(buffer: &[u8]) -> Result<(), String> {
             "flux_award": data.flux_award(),
             "paid_dispute_bond_bps": data.as_raw().paid_dispute_bond_bps(),
             "ordinary_payout_pending": data.ordinary_payout_pending(),
-            "dispute_round": data.lifecycle().map(|lifecycle| lifecycle.dispute_round()),
+            "pre_replay_dispute_round": data.lifecycle().map(|lifecycle| lifecycle.pre_replay_dispute_round()),
+            "replay_dispute_round": data.lifecycle().map(|lifecycle| lifecycle.dispute_round()),
         }),
     )
 }

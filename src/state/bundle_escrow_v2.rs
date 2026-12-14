@@ -8,7 +8,7 @@ use crate::MAX_VERIFIERS_PER_AUCTION;
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
-use solana_zero_copy::unaligned::{U16, U32};
+use solana_zero_copy::unaligned::U16;
 use std::ops::{Deref, DerefMut};
 
 #[derive(Pod, Clone, Copy, Zeroable, Debug, PartialEq)]
@@ -119,45 +119,39 @@ pub struct BundleEscrowLifecycleV4Data {
     pub expected_page_count: u8,
     /// Bits 0..3 track canonical pages; bits 3..6 track dispute staging pages.
     pub allocated_page_bitmap: u8,
-    pub _reserved0: [u8; 2],
-    pub dispute_round: U32,
+    /// The program revision determines which four bytes hold the dispute round.
+    pub dispute_round_bytes: [u8; 6],
     pub small_credit_mint: Pubkey,
     pub small_credit_amount: u64,
 }
 
 impl BundleEscrowLifecycleV4Data {
-    /// Round zero uses the original dispute address.
+    /// Reads the round on replay-enabled programs. Round zero uses the original dispute address.
     pub fn dispute_round(&self) -> u32 {
-        u32::from(self.dispute_round)
+        let [_, _, round @ ..] = self.dispute_round_bytes;
+        u32::from_le_bytes(round)
     }
 
     pub fn set_dispute_round(&mut self, round: u32) {
-        self.dispute_round = round.into();
+        self.dispute_round_bytes[2..].copy_from_slice(&round.to_le_bytes());
     }
 
     pub fn advance_dispute_round(&mut self) {
         self.set_dispute_round(self.dispute_round().wrapping_add(1));
     }
 
-    /// Reads the original pre-replay dispute round stored in the first four reserved bytes.
+    /// Reads the round on programs that predate replay support.
     pub fn pre_replay_dispute_round(&self) -> u32 {
-        u32::from_le_bytes([
-            self._reserved0[0],
-            self._reserved0[1],
-            self.dispute_round.0[0],
-            self.dispute_round.0[1],
-        ])
+        let [round @ .., _, _] = self.dispute_round_bytes;
+        u32::from_le_bytes(round)
     }
 
-    /// Writes the original pre-replay dispute round stored in the first four reserved bytes.
+    /// Writes the round on programs that predate replay support.
     pub fn set_pre_replay_dispute_round(&mut self, round: u32) {
-        let [b0, b1, b2, b3] = round.to_le_bytes();
-        self._reserved0 = [b0, b1];
-        self.dispute_round.0[0] = b2;
-        self.dispute_round.0[1] = b3;
+        self.dispute_round_bytes[..4].copy_from_slice(&round.to_le_bytes());
     }
 
-    /// Advances the original pre-replay dispute round stored in the first four reserved bytes.
+    /// Advances the round on programs that predate replay support.
     pub fn advance_pre_replay_dispute_round(&mut self) {
         self.set_pre_replay_dispute_round(self.pre_replay_dispute_round().wrapping_add(1));
     }

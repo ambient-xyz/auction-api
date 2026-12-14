@@ -3899,20 +3899,13 @@
             "type": "u8"
           },
           {
-            "attrs": [
-              "padding"
-            ],
-            "name": "reserved0",
+            "name": "disputeRoundBytes",
             "type": {
               "array": [
                 "u8",
-                2
+                6
               ]
             }
-          },
-          {
-            "name": "disputeRound",
-            "type": "u32"
           },
           {
             "name": "smallCreditMint",
