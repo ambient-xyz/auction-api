@@ -91,6 +91,7 @@ pub fn fetch_all_bundle_verification_dispute_v4(
     let accounts = rpc
         .get_multiple_accounts(addresses)
         .map_err(|e| std::io::Error::other(e.to_string()))?;
+    crate::check_account_count(addresses.len(), accounts.len())?;
     let mut decoded_accounts: Vec<crate::shared::DecodedAccount<BundleVerificationDisputeV4>> =
         Vec::new();
     for i in 0..addresses.len() {
@@ -125,6 +126,7 @@ pub fn fetch_all_maybe_bundle_verification_dispute_v4(
     let accounts = rpc
         .get_multiple_accounts(addresses)
         .map_err(|e| std::io::Error::other(e.to_string()))?;
+    crate::check_account_count(addresses.len(), accounts.len())?;
     let mut decoded_accounts: Vec<crate::shared::MaybeAccount<BundleVerificationDisputeV4>> =
         Vec::new();
     for i in 0..addresses.len() {

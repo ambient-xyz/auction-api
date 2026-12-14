@@ -107,6 +107,7 @@ pub fn fetch_all_bundle_escrow_v4_original(
     let accounts = rpc
         .get_multiple_accounts(addresses)
         .map_err(|e| std::io::Error::other(e.to_string()))?;
+    crate::check_account_count(addresses.len(), accounts.len())?;
     let mut decoded_accounts: Vec<crate::shared::DecodedAccount<BundleEscrowV4Original>> =
         Vec::new();
     for i in 0..addresses.len() {
@@ -141,6 +142,7 @@ pub fn fetch_all_maybe_bundle_escrow_v4_original(
     let accounts = rpc
         .get_multiple_accounts(addresses)
         .map_err(|e| std::io::Error::other(e.to_string()))?;
+    crate::check_account_count(addresses.len(), accounts.len())?;
     let mut decoded_accounts: Vec<crate::shared::MaybeAccount<BundleEscrowV4Original>> = Vec::new();
     for i in 0..addresses.len() {
         let address = addresses[i];

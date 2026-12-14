@@ -338,8 +338,13 @@ const codama = {
   },
 };
 
-function rewriteSolanaAddressToPubkey(rustSource) {
+function adaptRustSource(rustSource) {
+  // Codama indexes both required and optional fetch results by the requested address count.
   return rustSource
+    .replaceAll(
+      'let mut decoded_accounts:',
+      'crate::check_account_count(addresses.len(), accounts.len())?;\n    let mut decoded_accounts:',
+    )
     .replaceAll(
       'use solana_address::{address, Address};',
       'use solana_pubkey::{pubkey as address, Pubkey as Address};',
@@ -388,7 +393,7 @@ const rustRenderMap = createFromRoot(codama).accept(getRenderMapVisitor({ anchor
 for (const [relPath, fragment] of rustRenderMap.entries()) {
   if (!fragment) continue;
   const rawRust = typeof fragment === 'string' ? fragment : fragment.content;
-  const formattedRust = formatRustSource(relPath, rewriteSolanaAddressToPubkey(rawRust));
+  const formattedRust = formatRustSource(relPath, adaptRustSource(rawRust));
   outputs.set(join(generatedRustDir, relPath), formattedRust);
 }
 

@@ -18,6 +18,37 @@ use solana_sdk::{
     transaction::TransactionError,
 };
 
+#[cfg(feature = "fetch")]
+#[test]
+fn generated_fetch_rejects_incomplete_or_extra_rpc_results() {
+    use crate::accounts::{fetch_all_bundle_escrow_v4, fetch_maybe_bundle_escrow_v4};
+    use solana_rpc_client::rpc_client::RpcClient;
+    use solana_rpc_client_api::request::RpcRequest;
+
+    let address = Pubkey::new_unique();
+    let rpc = |count| {
+        let response = serde_json::json!({
+            "context": {"slot": 1},
+            "value": vec![serde_json::Value::Null; count],
+        });
+        RpcClient::new_mock_with_mocks(
+            "succeeds",
+            [(RpcRequest::GetMultipleAccounts, response)].into(),
+        )
+    };
+
+    for count in [0, 2] {
+        let required = fetch_all_bundle_escrow_v4(&rpc(count), &[address]).unwrap_err();
+        let optional = fetch_maybe_bundle_escrow_v4(&rpc(count), &address).unwrap_err();
+        assert_eq!(required.kind(), std::io::ErrorKind::InvalidData);
+        assert_eq!(optional.kind(), std::io::ErrorKind::InvalidData);
+    }
+    assert!(matches!(
+        fetch_maybe_bundle_escrow_v4(&rpc(1), &address).unwrap(),
+        crate::shared::MaybeAccount::NotFound(key) if key == address
+    ));
+}
+
 #[test]
 fn generated_escrows_expose_both_v4_round_layouts() {
     use crate::accounts::{BundleEscrowV4, BundleEscrowV4Original};
