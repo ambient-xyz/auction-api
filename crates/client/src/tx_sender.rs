@@ -781,7 +781,12 @@ impl TxSender {
             .get_signature_statuses(&[signature])
             .await
             .map_err(Box::new)?;
-        let Some(status) = statuses.value.into_iter().next().flatten() else {
+        let [status]: [_; 1] = statuses.value.try_into().map_err(|_| {
+            RpcClientError::from(RpcClientErrorKind::Custom(
+                "expected one status from getSignatureStatuses".into(),
+            ))
+        })?;
+        let Some(status) = status else {
             return Ok(SignatureStatus::Missing);
         };
         if !status.satisfies_commitment(self.config.commitment) {
@@ -951,6 +956,7 @@ mod tests {
     }
 
     enum MockSignatureStatus {
+        EmptyReply,
         NotFound,
         Confirmed(Result<(), TransactionError>),
         Processed(Result<(), TransactionError>),
@@ -1146,6 +1152,9 @@ mod tests {
                         .pop_front()
                         .unwrap_or(MockSignatureStatus::Confirmed(Ok(())));
                     let value = match status {
+                        MockSignatureStatus::EmptyReply => {
+                            return Ok(json!({ "context": context, "value": [] }));
+                        }
                         MockSignatureStatus::NotFound => Value::Null,
                         MockSignatureStatus::Confirmed(Ok(())) => json!({
                             "slot": 100,
@@ -1870,12 +1879,14 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.auction_error(), Some(AuctionError::ClaimDeadlinePassed));
 
-        // When block_height > last_valid_block_height and the final status check hits a
-        // transient RPC blip, retry instead of falsely declaring BlockhashExpired.
+        // A failed request or an empty list cannot prove that a signature expired.
+        // Only a valid response containing a null status can establish that.
         state.block_height.store(501, Ordering::Relaxed);
         *state.signature_statuses.lock().unwrap() = VecDeque::from([
             MockSignatureStatus::NotFound,
             MockSignatureStatus::RpcError("transient final status blip".to_string()),
+            MockSignatureStatus::NotFound,
+            MockSignatureStatus::EmptyReply,
             MockSignatureStatus::Confirmed(Ok(())),
         ]);
         sender
