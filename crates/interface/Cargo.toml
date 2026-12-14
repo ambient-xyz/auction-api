@@ -5,6 +5,7 @@ edition = "2024"
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+readme = "../../README.md"
 description = "Pinocchio onchain account and instruction validators for the Ambient auction protocol"
 
 [lib]

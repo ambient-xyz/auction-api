@@ -16,6 +16,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 description = "Wire formats, account layouts, and instruction types for the Ambient auction protocol"
+exclude = ["tools/", "package.json", "pnpm-lock.yaml", "python/"]
 
 [lib]
 crate-type = ["lib"]

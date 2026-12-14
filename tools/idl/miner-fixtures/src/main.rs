@@ -57,7 +57,7 @@ fn main() {
     let mut wrong_version = valid;
     wrong_version.header.version = wrong_version.header.version.wrapping_add(1);
     let mut nonzero_reserved = valid;
-    nonzero_reserved.header.reserved[0] = 1;
+    nonzero_reserved.header._reserved[0] = 1;
     let mut balances: Vec<_> = [
         ("empty", zero),
         ("credit", valid),

@@ -17,38 +17,61 @@ if not __debug__:
     raise RuntimeError("Run the Rust comparison with Python assertions enabled")
 
 HERE = Path(__file__).resolve().parent
-API = HERE.parents[1]
-CLIENT_URL = "https://github.com/ambient-xyz/auction-client"
-CLIENT_REV = "582cfa5664497ef2cd1e6b79d854344a499f17ba"
+API = HERE.parents[1].resolve(strict=True)
+WORKSPACE_CLIENT = (API / "crates" / "client").resolve(strict=True)
+
+
+def cargo_extra_flags():
+    flags = ["--locked"]
+    if os.getenv("CARGO_OFFLINE") == "1":
+        flags.append("--offline")
+    return flags
 
 
 def rust_fixtures(work, client, fixtures):
-    if client is None:
-        client = work / "checkout"
-        subprocess.run(["git", "init", "--quiet", str(client)], check=True)
-        subprocess.run(["git", "fetch", "--quiet", "--depth=1", CLIENT_URL, CLIENT_REV],
-                       cwd=client, check=True)
-        subprocess.run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"],
-                       cwd=client, check=True)
-    client = Path(client).resolve(strict=True)
-    crate = work / "reference"
-    shutil.copytree(HERE / "miner-fixtures", crate)
-    (crate / "api").symlink_to(API, target_is_directory=True)
-    (crate / "client").symlink_to(client, target_is_directory=True)
-    # A previous build can describe a different checkout behind the same symlinks.
-    env = {**os.environ, "CARGO_TARGET_DIR": str(work / "target")}
+    client_path = WORKSPACE_CLIENT if client is None else Path(client).resolve(strict=True)
+    if client_path == WORKSPACE_CLIENT:
+        crate = HERE / "miner-fixtures"
+        cargo_flags = cargo_extra_flags()
+        target_dir = os.environ.get("CARGO_TARGET_DIR", str(API / "target"))
+    else:
+        crate = work / "reference"
+        shutil.copytree(HERE / "miner-fixtures", crate)
+        api_literal = json.dumps(str(API))
+        client_literal = json.dumps(str(client_path))
+        manifest = (
+            "[package]\n"
+            'name = "auction-miner-idl-fixtures"\n'
+            'version = "0.0.0"\n'
+            'edition = "2024"\n'
+            "publish = false\n\n"
+            "[dependencies]\n"
+            f"ambient-auction-api = {{ path = {api_literal} }}\n"
+            f"ambient-auction-client = {{ path = {client_literal} }}\n"
+            'bytemuck = "1"\n'
+            'serde_json = "1"\n'
+            'solana-sdk = "2.3.1"\n\n'
+            '[patch."https://github.com/ambient-xyz/auction-api"]\n'
+            f"ambient-auction-api = {{ path = {api_literal} }}\n\n"
+            "[workspace]\n"
+        )
+        (crate / "Cargo.toml").write_text(manifest, encoding="utf-8")
+        cargo_flags = ["--offline"] if os.getenv("CARGO_OFFLINE") == "1" else []
+        target_dir = str(work / "target")
+
+    env = {**os.environ, "CARGO_TARGET_DIR": target_dir}
     metadata = subprocess.check_output(
-        ["cargo", "metadata", "--locked", "--format-version", "1"], cwd=crate, env=env
+        ["cargo", "metadata", *cargo_flags, "--format-version", "1"], cwd=crate, env=env
     )
     packages = json.loads(metadata)["packages"]
-    for name, path in (("ambient-auction-api", API), ("ambient-auction-client", client)):
+    for name, path in (("ambient-auction-api", API), ("ambient-auction-client", client_path)):
         sources = [p for p in packages if p["name"] == name]
         if len(sources) != 1 or sources[0]["source"] is not None or (
             Path(sources[0]["manifest_path"]).resolve() != path / "Cargo.toml"
         ):
             raise RuntimeError(f"Cargo did not select {name} at {path}")
     with fixtures.open("wb") as output:
-        subprocess.run(["cargo", "run", "--locked", "--quiet"], cwd=crate, env=env,
+        subprocess.run(["cargo", "run", *cargo_flags, "--quiet"], cwd=crate, env=env,
                        stdout=output, check=True)
 
 
@@ -96,7 +119,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", help="import an installed miner package instead of generating one")
     parser.add_argument("--client-dir", default=os.getenv("AUCTION_CLIENT_DIR"),
-                        help="test this auction-client checkout instead of the pinned release")
+                        help="test this auction-client checkout instead of workspace crates/client")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="auction-miner-idl-") as directory:
         work = Path(directory)

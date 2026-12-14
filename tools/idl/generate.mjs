@@ -43,11 +43,10 @@ const outIndex = args.indexOf('--out-dir');
 const outputRoot = outIndex === -1 ? root : resolve(args[outIndex + 1]);
 const temporary = mkdtempSync(join(tmpdir(), 'ambient-auction-v2-idl-'));
 const rawPath = join(temporary, 'shank.json');
-const generated = spawnSync(
-  'cargo',
-  ['run', '--offline', '--quiet', '--locked', '--features', 'idl', '--example', 'generate_v2_idl', '--', rawPath],
-  { cwd: root, stdio: 'inherit' },
-);
+const cargoArgs = ['run'];
+if (process.env.CARGO_OFFLINE === '1') cargoArgs.push('--offline');
+cargoArgs.push('--quiet', '--locked', '--features', 'idl', '--example', 'generate_v2_idl', '--', rawPath);
+const generated = spawnSync('cargo', cargoArgs, { cwd: root, stdio: 'inherit' });
 if (generated.status !== 0) process.exit(generated.status ?? 1);
 
 const shank = JSON.parse(readFileSync(rawPath, 'utf8'), (_key, value) =>

@@ -23,7 +23,10 @@ fn request_tier_rejects_invalid_discriminants_via_checked_bit_pattern() {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut rs_files = Vec::new();
     collect_rs_files(&manifest_dir.join("src"), &mut rs_files);
-    collect_rs_files(&manifest_dir.join("crates"), &mut rs_files);
+    let crates_dir = manifest_dir.join("crates");
+    if crates_dir.is_dir() {
+        collect_rs_files(&crates_dir, &mut rs_files);
+    }
     let mut unsound_pod_files = Vec::new();
     for path in rs_files {
         let contents = fs::read_to_string(&path).expect("read rust source");
