@@ -427,6 +427,12 @@ pub fn decode_address_lookup_table_account(
     })
 }
 
+enum SignatureStatus {
+    Missing,
+    Pending,
+    Complete(Result<Signature, TxSendError>),
+}
+
 /// Shared v0 + Address Lookup Table transaction compiler and block-height confirmation sender.
 pub struct TxSender {
     rpc: Arc<RpcClient>,
@@ -667,7 +673,7 @@ impl TxSender {
 
         let confirmation = async {
             loop {
-                match self
+                let pending = match self
                     .check_signature_status(
                         signature,
                         &compiled.prepared_instructions,
@@ -675,19 +681,27 @@ impl TxSender {
                     )
                     .await
                 {
-                    Ok(Some(outcome)) => return outcome,
-                    Ok(None) => {}
+                    Ok(SignatureStatus::Complete(outcome)) => return outcome,
+                    Ok(SignatureStatus::Pending) => true,
+                    Ok(SignatureStatus::Missing) => false,
                     Err(error) => {
                         log::debug!(
                             "transient RPC error polling signature status for {signature}: {error}"
                         );
+                        false
                     }
-                }
+                };
 
                 if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
                     return Err(TxSendError::Cancelled {
                         signature: Box::new(signature),
                     });
+                }
+                // A landed transaction can reach the requested commitment after its
+                // blockhash expires. Only a missing signature can expire here.
+                if pending {
+                    sleep(poll_interval).await;
+                    continue;
                 }
 
                 match self
@@ -704,8 +718,9 @@ impl TxSender {
                             )
                             .await
                         {
-                            Ok(Some(outcome)) => return outcome,
-                            Ok(None) => {
+                            Ok(SignatureStatus::Complete(outcome)) => return outcome,
+                            Ok(SignatureStatus::Pending) => {}
+                            Ok(SignatureStatus::Missing) => {
                                 return Err(TxSendError::BlockhashExpired {
                                     signature: Box::new(signature),
                                     block_height,
@@ -718,6 +733,8 @@ impl TxSender {
                                 );
                             }
                         }
+                        sleep(poll_interval).await;
+                        continue;
                     }
                     Ok(_) => {}
                     Err(error) => {
@@ -758,27 +775,28 @@ impl TxSender {
         signature: Signature,
         prepared_instructions: &[Instruction],
         prepended_count: usize,
-    ) -> Result<Option<Result<Signature, TxSendError>>, Box<RpcClientError>> {
+    ) -> Result<SignatureStatus, Box<RpcClientError>> {
         let statuses = self
             .rpc
             .get_signature_statuses(&[signature])
             .await
             .map_err(Box::new)?;
-        if let Some(status) = statuses.value.into_iter().next().flatten() {
-            if !status.satisfies_commitment(self.config.commitment) {
-                return Ok(None);
-            }
-            if let Some(tx_error) = status.err {
-                return Ok(Some(Err(self.build_transaction_failed_error(
-                    Some(signature),
-                    tx_error,
-                    prepared_instructions,
-                    prepended_count,
-                ))));
-            }
-            return Ok(Some(Ok(signature)));
+        let Some(status) = statuses.value.into_iter().next().flatten() else {
+            return Ok(SignatureStatus::Missing);
+        };
+        if !status.satisfies_commitment(self.config.commitment) {
+            return Ok(SignatureStatus::Pending);
         }
-        Ok(None)
+        let outcome = match status.err {
+            Some(tx_error) => Err(self.build_transaction_failed_error(
+                Some(signature),
+                tx_error,
+                prepared_instructions,
+                prepended_count,
+            )),
+            None => Ok(signature),
+        };
+        Ok(SignatureStatus::Complete(outcome))
     }
 
     fn build_transaction_failed_error(
@@ -1864,6 +1882,32 @@ mod tests {
             .send_and_confirm(&payer, &[ix], &[])
             .await
             .expect("landed tx must confirm after transient post-expiry status blip");
+    }
+
+    #[tokio::test]
+    async fn processed_signature_after_expiry_waits_for_confirmation() {
+        let payer = Keypair::new();
+        let ix = Instruction {
+            program_id: crate::ID,
+            accounts: Vec::new(),
+            data: vec![16],
+        };
+        let config = TxSendConfig::default()
+            .with_commitment(CommitmentConfig::confirmed())
+            .with_poll_interval(Duration::from_millis(2));
+        let (sender, state) = build_mock_tx_sender(config);
+        state.block_height.store(501, Ordering::Relaxed);
+        *state.signature_statuses.lock().unwrap() = VecDeque::from([
+            MockSignatureStatus::NotFound,
+            MockSignatureStatus::Processed(Ok(())),
+            MockSignatureStatus::Processed(Err(TransactionError::AccountInUse)),
+            MockSignatureStatus::Confirmed(Ok(())),
+        ]);
+        sender
+            .send_and_confirm(&payer, &[ix], &[])
+            .await
+            .expect("a processed signature can still confirm after blockhash expiry");
+        assert!(state.signature_statuses.lock().unwrap().is_empty());
     }
 
     #[test]
