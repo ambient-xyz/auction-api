@@ -18,16 +18,6 @@ impl<'a> TryFrom<&'a [AccountInfo]> for SelectBundleVerifiersV2InstructionAccoun
         let account_infos =
             SelectBundleVerifiersV2Accounts::try_from(accounts).map_err(to_program_error)?;
 
-        if !account_infos.bundle_escrow.is_writable() {
-            return Err(ProgramError::InvalidArgument);
-        }
-        if !account_infos
-            .bundle_escrow
-            .is_owned_by(&ambient_auction_api::ID)
-        {
-            return Err(ProgramError::InvalidAccountOwner);
-        }
-
         super::validate_current_bundle_escrow(account_infos.bundle_escrow)?;
         let is_disputed = {
             let escrow_data = account_infos.bundle_escrow.try_borrow_data()?;

@@ -50,12 +50,7 @@ impl<'a> TryFrom<&'a [AccountInfo]> for ClaimVerifierLstakeV2InstructionAccounts
         super::validate_config_policy_owner(account_infos.config_policy)?;
 
         for bundle_verifier_page in account_infos.bundle_verifier_pages {
-            if !bundle_verifier_page.is_writable() {
-                return Err(ProgramError::InvalidArgument);
-            }
-            if !bundle_verifier_page.is_owned_by(&ambient_auction_api::ID) {
-                return Err(ProgramError::InvalidAccountOwner);
-            }
+            super::validate_mutable_auction_state_account(bundle_verifier_page)?;
         }
 
         super::validate_current_bundle_escrow(account_infos.bundle_escrow)?;

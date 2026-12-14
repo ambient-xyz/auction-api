@@ -24,7 +24,6 @@ impl<'a> TryFrom<&'a [AccountInfo]> for DisputeBundleVerificationV2InstructionAc
         }
 
         if !account_infos.dispute_payer.is_writable()
-            || !account_infos.bundle_escrow.is_writable()
             || !account_infos.bundle_verification_dispute.is_writable()
         {
             return Err(ProgramError::InvalidArgument);

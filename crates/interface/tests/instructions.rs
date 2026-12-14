@@ -269,7 +269,9 @@ fn case(instruction: AuctionInstruction) -> Option<Case> {
             vec![
                 Account::default().signed().writable(),
                 escrow(),
-                owned().writable(),
+                owned()
+                    .writable()
+                    .non_executable(ProgramError::InvalidArgument),
                 system(),
             ],
             4
@@ -311,7 +313,9 @@ fn case(instruction: AuctionInstruction) -> Option<Case> {
                 vote_program(),
                 Account::default().signed(),
                 policy(),
-                page().writable()
+                page()
+                    .writable()
+                    .non_executable(ProgramError::InvalidArgument)
             ],
             5
         ),
@@ -569,6 +573,9 @@ fn claim_flux_earnings_accepts_an_empty_system_account_for_the_first_claim() {
     let mut claim = case(AuctionInstruction::ClaimFluxEarnings).unwrap();
     claim.accounts[2].owner = [0; 32];
     claim.assert_valid();
+    claim.accounts[2].executable = true;
+    assert_eq!(claim.parse(), Err(ProgramError::InvalidArgument));
+    claim.accounts[2].executable = false;
     claim.accounts[2].data.push(1);
     assert_eq!(claim.parse(), Err(ProgramError::InvalidAccountData));
 }
@@ -720,7 +727,11 @@ fn optional_accounts_keep_their_order_and_validation() {
     assert_eq!(commit.parse(), Err(ProgramError::InvalidArgument));
 
     let mut post = case(PostBundleResultV2).unwrap();
-    post.accounts.push(page().writable());
+    post.accounts.push(
+        page()
+            .writable()
+            .non_executable(ProgramError::InvalidArgument),
+    );
     assert_accounts(&post);
     let post_escrow_key = post.accounts[1].key;
     post.accounts.push(dispute_for(post_escrow_key, 0));
@@ -1181,4 +1192,42 @@ fn validate_initialized_dispute_account_rejects_non_auction_owner() {
             Err(ProgramError::InvalidAccountOwner)
         );
     });
+}
+
+#[test]
+fn mutable_auction_accounts_check_owner_before_writability_and_v3_commit_rejects_extra_accounts() {
+    use AuctionInstruction::*;
+
+    let mut dispute = case(DisputeBundleVerificationV2).unwrap();
+    dispute.accounts[1].owner = [99; 32];
+    dispute.accounts[1].writable = false;
+    assert_eq!(dispute.parse(), Err(ProgramError::InvalidAccountOwner));
+
+    let mut select = case(SelectBundleVerifiersV2).unwrap();
+    select.accounts[0].owner = [99; 32];
+    select.accounts[0].writable = false;
+    assert_eq!(select.parse(), Err(ProgramError::InvalidAccountOwner));
+
+    let mut verifier_claim = case(ClaimVerifierLstakeV2).unwrap();
+    verifier_claim.accounts[5].owner = [99; 32];
+    verifier_claim.accounts[5].writable = false;
+    assert_eq!(
+        verifier_claim.parse(),
+        Err(ProgramError::InvalidAccountOwner)
+    );
+
+    let mut post = case(PostBundleResultV2).unwrap();
+    let mut bad_page = page();
+    bad_page.owner = [99; 32];
+    bad_page.writable = false;
+    post.accounts.push(bad_page);
+    assert_eq!(post.parse(), Err(ProgramError::InvalidAccountOwner));
+
+    let mut commit_v3 = case(CommitAuctionSettlementV3).unwrap();
+    commit_v3.assert_valid();
+    commit_v3
+        .accounts
+        .push(selection_sysvar(AUCTION_VERIFIERS_HISTORY_ID));
+    commit_v3.accounts.push(selection_sysvar(HASHES));
+    assert_eq!(commit_v3.parse(), Err(ProgramError::InvalidArgument));
 }

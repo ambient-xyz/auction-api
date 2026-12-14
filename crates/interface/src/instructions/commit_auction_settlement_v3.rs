@@ -17,9 +17,12 @@ impl<'a> TryFrom<&'a [AccountInfo]> for CommitAuctionSettlementV3InstructionAcco
     type Error = ProgramError;
 
     fn try_from(accounts: &'a [AccountInfo]) -> Result<Self, Self::Error> {
-        let accounts = CommitAuctionSettlementV2InstructionAccounts::try_from(accounts)?;
-        super::validate_pricing_bundle_escrow(accounts.inner().bundle_escrow)?;
-        Ok(Self(accounts))
+        if accounts.len() > 4 {
+            return Err(ProgramError::InvalidArgument);
+        }
+        let parsed = CommitAuctionSettlementV2InstructionAccounts::try_from(accounts)?;
+        super::validate_pricing_bundle_escrow(parsed.inner().bundle_escrow)?;
+        Ok(Self(parsed))
     }
 }
 

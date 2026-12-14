@@ -19,7 +19,10 @@ impl<'a> TryFrom<&'a [AccountInfo]> for ClaimFluxEarningsInstructionAccounts<'a>
         if !accounts.payer.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
         }
-        if !accounts.payer.is_writable() || !accounts.miner_balance.is_writable() {
+        if !accounts.payer.is_writable()
+            || !accounts.miner_balance.is_writable()
+            || accounts.miner_balance.executable()
+        {
             return Err(ProgramError::InvalidArgument);
         }
         if accounts.system_program.key() != &SYSTEM_PROGRAM_ID {
