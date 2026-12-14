@@ -150,12 +150,16 @@ pub fn validate_bundle_verification_dispute_v2_pda(
     Ok(bump)
 }
 
-/// Validates an already-initialized [`BundleVerificationDisputeV2`] account (owner already
-/// checked by caller) using its stored `bundle_escrow`, `dispute_round`, and canonical `bump`.
+/// Validates an already-initialized [`BundleVerificationDisputeV2`] account, verifying
+/// ownership by [`ambient_auction_api::ID`] as well as its stored `bundle_escrow`,
+/// `dispute_round`, and canonical `bump`.
 pub fn validate_initialized_dispute_account(
     dispute_account: &AccountInfo,
     expected_escrow: Option<&[u8; PUBKEY_BYTES]>,
 ) -> Result<u8, ProgramError> {
+    if !dispute_account.is_owned_by(&ID) {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
     let data = dispute_account.try_borrow_data()?;
     let dispute = BundleVerificationDisputeV2::from_bytes(&data).ok_or_else(|| {
         ProgramError::Custom(AuctionError::InvalidBundleVerificationDisputeV2State.code())

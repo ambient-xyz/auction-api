@@ -318,7 +318,7 @@ fn case(instruction: AuctionInstruction) -> Option<Case> {
         ExpireBundleEscrowV2 => case!(
             ExpireBundleEscrowV2Instruction,
             ExpireBundleEscrowV2Args,
-            vec![escrow(), Account::default().writable(), policy()],
+            vec![escrow(), Account::default(), policy()],
             3
         ),
         InitConfigPolicyV2 => case!(
@@ -733,7 +733,7 @@ fn optional_accounts_keep_their_order_and_validation() {
     assert_accounts(&dispute);
 
     let mut selection = case(SelectBundleVerifiersV2).unwrap();
-    selection.accounts.push(Account::default().writable());
+    selection.accounts.push(Account::default());
     assert_accounts(&selection);
     let selection_escrow_key = selection.accounts[0].key;
     BundleEscrowV2::from_bytes_mut(&mut selection.accounts[0].data)
@@ -743,7 +743,7 @@ fn optional_accounts_keep_their_order_and_validation() {
         .writable()
         .non_executable(ProgramError::InvalidArgument);
     assert_accounts(&selection);
-    selection.accounts.push(Account::default().writable());
+    selection.accounts.push(Account::default());
     assert_accounts(&selection);
     selection.accounts.push(Account::default().writable());
     assert_eq!(
@@ -774,7 +774,7 @@ fn optional_accounts_keep_their_order_and_validation() {
             .non_executable(ProgramError::InvalidArgument),
         Account {
             key: [72; 32],
-            ..Account::default().writable()
+            ..Account::default()
         },
     ]);
     assert_accounts(&expire_extra);
@@ -1016,18 +1016,17 @@ fn init_verifier_page_and_expire_escrow_enforce_writability_boundaries() {
 
     let mut expire = case(AuctionInstruction::ExpireBundleEscrowV2).unwrap();
     expire.accounts[1].writable = false;
-    assert_eq!(
-        expire.parse(),
-        Err(ProgramError::InvalidArgument),
-        "ExpireBundleEscrowV2 must reject non-writable requester_refund_recipient"
-    );
+    expire.assert_valid();
     expire.accounts[1].writable = true;
+    expire.assert_valid();
 
     let mut dispute = dispute_for(expire.accounts[0].key, 0)
         .writable()
         .non_executable(ProgramError::InvalidArgument);
-    let mut bond_refund = Account::default().writable();
-    bond_refund.key = [82; 32];
+    let bond_refund = Account {
+        key: [82; 32],
+        ..Account::default()
+    };
 
     // A single trailing dispute account without bond_refund_recipient is malformed.
     expire.accounts.push(dispute.clone());
@@ -1047,13 +1046,10 @@ fn init_verifier_page_and_expire_escrow_enforce_writability_boundaries() {
     );
     expire.accounts[3].writable = true;
 
-    expire.accounts[4].writable = false;
-    assert_eq!(
-        expire.parse(),
-        Err(ProgramError::InvalidArgument),
-        "ExpireBundleEscrowV2 must reject non-writable bond_refund_recipient"
-    );
     expire.accounts[4].writable = true;
+    expire.assert_valid();
+    expire.accounts[4].writable = false;
+    expire.assert_valid();
 
     // Forging the stored dispute bump must be rejected by create_program_address.
     BundleVerificationDisputeV2::from_bytes_mut(&mut dispute.data)
@@ -1077,4 +1073,112 @@ fn init_verifier_page_and_expire_escrow_enforce_writability_boundaries() {
     let stored_bump = u64::from_le_bytes(open.accounts[2].data[..8].try_into().unwrap());
     open.accounts[2].data[..8].copy_from_slice(&stored_bump.wrapping_sub(1).to_le_bytes());
     assert_eq!(open.parse(), Err(ProgramError::InvalidSeeds));
+}
+
+#[test]
+fn select_bundle_verifiers_allows_readonly_refund_recipients_and_guards_dispute_account() {
+    // Initial selection accepts a read-only or writable requester refund recipient.
+    let mut initial = case(AuctionInstruction::SelectBundleVerifiersV2).unwrap();
+    initial.accounts.push(Account {
+        key: [61; 32],
+        ..Account::default()
+    });
+    initial.assert_valid();
+    initial.accounts[3].writable = true;
+    initial.assert_valid();
+
+    // Disputed replacement requires a mutable initialized dispute account and allows
+    // a read-only or writable bond refund recipient.
+    let mut replacement = case(AuctionInstruction::SelectBundleVerifiersV2).unwrap();
+    let escrow_key = replacement.accounts[0].key;
+    BundleEscrowV2::from_bytes_mut(&mut replacement.accounts[0].data)
+        .unwrap()
+        .status = BundleEscrowV2Status::Disputed;
+    let dispute = dispute_for(escrow_key, 0)
+        .writable()
+        .non_executable(ProgramError::InvalidArgument);
+    replacement.accounts.push(dispute.clone());
+    replacement.accounts.push(Account {
+        key: [62; 32],
+        ..Account::default()
+    });
+    replacement.assert_valid();
+    replacement.accounts[4].writable = true;
+    replacement.assert_valid();
+    replacement.accounts[3].writable = false;
+    assert_eq!(replacement.parse(), Err(ProgramError::InvalidArgument));
+
+    // Presence of bond_refund_recipient forces dispute validation on selection_account even when
+    // the escrow status is not Disputed.
+    let mut five_accounts = case(AuctionInstruction::SelectBundleVerifiersV2).unwrap();
+    let escrow_key = five_accounts.accounts[0].key;
+    five_accounts.accounts.push(Account {
+        key: [63; 32],
+        ..Account::default()
+    });
+    five_accounts.accounts.push(Account {
+        key: [64; 32],
+        ..Account::default()
+    });
+    assert_eq!(
+        five_accounts.parse(),
+        Err(ProgramError::InvalidAccountOwner),
+        "selection_account must be validated as a dispute account when bond_refund_recipient is present"
+    );
+    five_accounts.accounts[3] = dispute_for(escrow_key, 0)
+        .writable()
+        .non_executable(ProgramError::InvalidArgument);
+    five_accounts.assert_valid();
+}
+
+#[test]
+fn set_config_policy_optional_mint_allows_writable_and_signer_but_rejects_executable() {
+    let mut set_policy = case(AuctionInstruction::SetConfigPolicyV2).unwrap();
+    set_policy.accounts.push(Account {
+        key: [73; 32],
+        ..Account::default()
+    });
+    set_policy.assert_valid();
+
+    set_policy.accounts[2].writable = true;
+    set_policy.assert_valid();
+
+    set_policy.accounts[2].writable = false;
+    set_policy.accounts[2].signer = true;
+    set_policy.assert_valid();
+
+    set_policy.accounts[2].writable = true;
+    set_policy.accounts[2].signer = true;
+    set_policy.assert_valid();
+
+    set_policy.accounts[2].executable = true;
+    assert_eq!(set_policy.parse(), Err(ProgramError::InvalidArgument));
+}
+
+#[test]
+fn validate_initialized_dispute_account_rejects_non_auction_owner() {
+    let escrow_key = [88; 32];
+    let (_, expected_bump) = dispute_pda(escrow_key, 0);
+    let mut dispute = dispute_for(escrow_key, 0);
+
+    with_accounts(std::slice::from_ref(&dispute), |accounts| {
+        assert_eq!(
+            ambient_auction_interface::pda::validate_initialized_dispute_account(
+                &accounts[0],
+                Some(&escrow_key),
+            ),
+            Ok(expected_bump)
+        );
+    });
+
+    dispute.owner = [99; 32];
+    with_accounts(std::slice::from_ref(&dispute), |accounts| {
+        assert_eq!(
+            ambient_auction_interface::pda::validate_initialized_dispute_account(
+                &accounts[0],
+                Some(&escrow_key),
+            ),
+            Err(ProgramError::InvalidAccountOwner)
+        );
+    });
 }

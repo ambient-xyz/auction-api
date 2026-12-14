@@ -26,16 +26,12 @@ impl<'a> TryFrom<&'a [AccountInfo]> for ExpireBundleEscrowV2InstructionAccounts<
             return Err(ProgramError::InvalidAccountOwner);
         }
 
-        if !account_infos.requester_refund_recipient.is_writable() {
-            return Err(ProgramError::InvalidArgument);
-        }
-
         super::validate_config_policy_owner(account_infos.config_policy)?;
 
         super::validate_settlement_bundle_escrow(account_infos.bundle_escrow, true)?;
 
         if !account_infos.remaining_accounts.is_empty() {
-            let [dispute_account, bond_refund_recipient, rest @ ..] =
+            let [dispute_account, _bond_refund_recipient, rest @ ..] =
                 account_infos.remaining_accounts
             else {
                 return Err(to_program_error(AuctionError::NotEnoughAccounts));
@@ -48,9 +44,6 @@ impl<'a> TryFrom<&'a [AccountInfo]> for ExpireBundleEscrowV2InstructionAccounts<
                 dispute_account,
                 Some(account_infos.bundle_escrow.key()),
             )?;
-            if !bond_refund_recipient.is_writable() {
-                return Err(ProgramError::InvalidArgument);
-            }
         }
 
         Ok(Self(account_infos))

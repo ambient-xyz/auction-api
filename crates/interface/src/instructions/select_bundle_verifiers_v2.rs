@@ -40,22 +40,14 @@ impl<'a> TryFrom<&'a [AccountInfo]> for SelectBundleVerifiersV2InstructionAccoun
             escrow.status == ambient_auction_api::BundleEscrowV2Status::Disputed
         };
 
-        if let Some(selection_account) = account_infos.selection_account {
-            if !selection_account.is_writable() {
-                return Err(ProgramError::InvalidArgument);
-            }
-            if is_disputed || account_infos.bond_refund_recipient.is_some() {
-                super::validate_mutable_auction_state_account(selection_account)?;
-                crate::pda::validate_initialized_dispute_account(
-                    selection_account,
-                    Some(account_infos.bundle_escrow.key()),
-                )?;
-            }
-        }
-        if let Some(bond_refund_recipient) = account_infos.bond_refund_recipient
-            && !bond_refund_recipient.is_writable()
+        if let Some(selection_account) = account_infos.selection_account
+            && (is_disputed || account_infos.bond_refund_recipient.is_some())
         {
-            return Err(ProgramError::InvalidArgument);
+            super::validate_mutable_auction_state_account(selection_account)?;
+            crate::pda::validate_initialized_dispute_account(
+                selection_account,
+                Some(account_infos.bundle_escrow.key()),
+            )?;
         }
 
         super::validate_verifier_selection_accounts(

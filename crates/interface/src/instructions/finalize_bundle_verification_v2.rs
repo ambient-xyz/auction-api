@@ -23,7 +23,6 @@ impl<'a> TryFrom<&'a [AccountInfo]> for FinalizeBundleVerificationV2InstructionA
             coordinator,
             bundle_escrow,
             instructions_sysvar,
-            config_policy: _,
             ..
         } = account_infos;
 
