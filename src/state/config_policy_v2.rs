@@ -13,6 +13,7 @@ pub const CONFIG_POLICY_V2_SERVICE_CAPACITY: usize = 16;
 pub const CONFIG_POLICY_V2_TIER_CONFIG_COUNT: usize = 5;
 const PRODUCTION_V2_VERIFIER_QUORUM: u8 = 2;
 const PRODUCTION_MAX_AUCTION_CREDITS_PER_UPDATE: u64 = 1_000_000_000;
+const MAX_PAID_DISPUTE_BOND_BPS: u16 = 10_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
@@ -513,6 +514,9 @@ impl ConfigPolicyV2 {
             return Err(AuctionError::InvalidTierConfig);
         }
         if paid_window != 0 && paid_bond == 0 {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if self.paid_dispute_bond_bps() > MAX_PAID_DISPUTE_BOND_BPS {
             return Err(AuctionError::InvalidTierConfig);
         }
         let dispute_timeline = dispute_window
