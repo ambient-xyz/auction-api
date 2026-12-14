@@ -91,6 +91,7 @@ dependencies = [
  "base64 0.22.1",
  "bincode",
  "borsh 1.8.1",
+ "log",
  "num-derive",
  "num-traits",
  "serde_json",

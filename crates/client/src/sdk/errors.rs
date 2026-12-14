@@ -11,6 +11,7 @@ fn fmt_auction_error(error: AuctionError, f: &mut Formatter<'_>) -> std::fmt::Re
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum AuctionProgramError {
     Known(AuctionError),
     UnknownCustom(u32),
@@ -266,4 +267,30 @@ pub fn decode_transaction_error_with_instructions(
     auction_program_id: Pubkey,
 ) -> DecodedTransactionError {
     DecodedTransactionError::from_transaction_error(error, instructions, auction_program_id)
+}
+
+/// Errors returned while hashing dispute evidence verifier pages.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum DisputeEvidenceError {
+    /// The input bytes do not match a supported verifier page account layout.
+    #[error("invalid verifier page layout")]
+    InvalidVerifierPageLayout,
+}
+
+/// Errors returned while packing an Ed25519 precompile verification instruction.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum Ed25519InstructionError {
+    /// Only one or two signatures can be packed into the instruction.
+    #[error("invalid Ed25519 signature count {count} (expected 1 or 2)")]
+    InvalidSignatureCount { count: usize },
+
+    /// The signed message exceeds the Ed25519 precompile 16-bit length field.
+    #[error("Ed25519 message length {len} exceeds maximum {max}")]
+    MessageTooLong { len: usize, max: usize },
+
+    /// Both packed signatures belong to the same signer public key.
+    #[error("duplicate Ed25519 signer {signer}")]
+    DuplicateSigner { signer: Pubkey },
 }

@@ -17,10 +17,10 @@ use solana_system_interface::program as system_program;
 use solana_vote_interface::program as vote;
 
 use super::{
-    BundleDisputeRound, find_bundle_dispute_verifier_page_v2, find_bundle_verifier_page_v2,
-    find_config_policy_v2, miner_flux_balance_address, open_bundle_escrow_v2_plan,
-    open_bundle_escrow_v4_plan, open_priced_bundle_escrow_v4_plan,
-    open_small_bundle_escrow_v4_plan,
+    BundleDisputeRound, DisputeEvidenceError, Ed25519InstructionError,
+    find_bundle_dispute_verifier_page_v2, find_bundle_verifier_page_v2, find_config_policy_v2,
+    miner_flux_balance_address, open_bundle_escrow_v2_plan, open_bundle_escrow_v4_plan,
+    open_priced_bundle_escrow_v4_plan, open_small_bundle_escrow_v4_plan,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -1481,9 +1481,16 @@ pub fn authorize_bundle_dispute_evidence_v4(
 }
 
 /// Hash the evidence bytes, excluding the page's funder and lifecycle metadata.
-pub fn bundle_dispute_evidence_page_hash(page_bytes: &[u8]) -> Result<[u8; 32], &'static str> {
+///
+/// # Errors
+///
+/// Returns [`DisputeEvidenceError::InvalidVerifierPageLayout`] when `page_bytes`
+/// does not match a supported verifier page layout.
+pub fn bundle_dispute_evidence_page_hash(
+    page_bytes: &[u8],
+) -> Result<[u8; 32], DisputeEvidenceError> {
     let evidence = ambient_auction_api::bundle_verifier_page_hash_bytes(page_bytes)
-        .ok_or("invalid verifier page layout")?;
+        .ok_or(DisputeEvidenceError::InvalidVerifierPageLayout)?;
     Ok(solana_sdk::hash::hash(evidence).to_bytes())
 }
 
@@ -1516,15 +1523,30 @@ pub fn post_bundle_dispute_result_v2(
 }
 
 /// Verify one or two signatures over the same message in a single precompile instruction.
+///
+/// # Errors
+///
+/// Returns [`Ed25519InstructionError`] if `signatures` does not contain 1 or 2 distinct
+/// signers or if `message` exceeds `u16::MAX` bytes.
 pub fn packed_ed25519_instruction(
     signatures: &[(Pubkey, solana_sdk::signature::Signature)],
     message: &[u8],
-) -> Result<Instruction, &'static str> {
-    if !(1..=2).contains(&signatures.len()) || message.len() > u16::MAX as usize {
-        return Err("invalid Ed25519 signature count or message length");
+) -> Result<Instruction, Ed25519InstructionError> {
+    if !(1..=2).contains(&signatures.len()) {
+        return Err(Ed25519InstructionError::InvalidSignatureCount {
+            count: signatures.len(),
+        });
     }
+    let Ok(message_len) = u16::try_from(message.len()) else {
+        return Err(Ed25519InstructionError::MessageTooLong {
+            len: message.len(),
+            max: usize::from(u16::MAX),
+        });
+    };
     if signatures.len() == 2 && signatures[0].0 == signatures[1].0 {
-        return Err("duplicate Ed25519 signer");
+        return Err(Ed25519InstructionError::DuplicateSigner {
+            signer: signatures[0].0,
+        });
     }
     let data_start = 2 + signatures.len() * 14;
     let message_offset = data_start + signatures.len() * 96;
@@ -1538,7 +1560,7 @@ pub fn packed_ed25519_instruction(
             key_offset as u16,
             u16::MAX,
             message_offset as u16,
-            message.len() as u16,
+            message_len,
             u16::MAX,
         ] {
             data.extend_from_slice(&value.to_le_bytes());

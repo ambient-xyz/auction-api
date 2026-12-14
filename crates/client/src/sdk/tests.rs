@@ -1830,3 +1830,57 @@ fn sdk_builders_mark_config_policy_readonly_and_match_codama_generated_builders(
         AccountMeta::new_readonly(mint, false)
     );
 }
+
+#[test]
+fn dispute_evidence_and_ed25519_helpers_return_typed_errors() {
+    use solana_sdk::{signature::Keypair, signer::Signer};
+
+    let page_err = bundle_dispute_evidence_page_hash(&[]).unwrap_err();
+    assert_eq!(page_err, DisputeEvidenceError::InvalidVerifierPageLayout);
+    assert_eq!(page_err.to_string(), "invalid verifier page layout");
+    let _: &dyn std::error::Error = &page_err;
+
+    let mut page_bytes = vec![0u8; ambient_auction_api::BundleVerifierPageV2::LEN_V4];
+    assert!(
+        ambient_auction_api::BundleVerifierPageV2::default().write_bytes_with_layout(
+            &mut page_bytes,
+            ambient_auction_api::AccountLayoutVersion::V4
+        )
+    );
+    assert!(bundle_dispute_evidence_page_hash(&page_bytes).is_ok());
+
+    let signer_a = Keypair::new();
+    let signer_b = Keypair::new();
+    let signer_c = Keypair::new();
+    let message = [7u8; 32];
+    let sig_a = (signer_a.pubkey(), signer_a.sign_message(&message));
+    let sig_b = (signer_b.pubkey(), signer_b.sign_message(&message));
+    let sig_c = (signer_c.pubkey(), signer_c.sign_message(&message));
+
+    assert_eq!(
+        packed_ed25519_instruction(&[], &message).unwrap_err(),
+        Ed25519InstructionError::InvalidSignatureCount { count: 0 }
+    );
+    assert_eq!(
+        packed_ed25519_instruction(&[sig_a, sig_b, sig_c], &message).unwrap_err(),
+        Ed25519InstructionError::InvalidSignatureCount { count: 3 }
+    );
+    let dup_err = packed_ed25519_instruction(&[sig_a, sig_a], &message).unwrap_err();
+    assert_eq!(
+        dup_err,
+        Ed25519InstructionError::DuplicateSigner {
+            signer: signer_a.pubkey()
+        }
+    );
+    assert!(dup_err.to_string().contains(&signer_a.pubkey().to_string()));
+    let _: &dyn std::error::Error = &dup_err;
+
+    let oversized_message = vec![0u8; usize::from(u16::MAX) + 1];
+    assert_eq!(
+        packed_ed25519_instruction(&[sig_a], &oversized_message).unwrap_err(),
+        Ed25519InstructionError::MessageTooLong {
+            len: usize::from(u16::MAX) + 1,
+            max: usize::from(u16::MAX),
+        }
+    );
+}
