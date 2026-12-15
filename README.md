@@ -44,6 +44,18 @@ Existing policy bytes and helper signatures stay unchanged.
 New default policies change only the layout byte from 5 to 4.
 Consumers must adopt these V4 source names before deployment.
 
+## Sending miner reward claims
+
+Use `TxSender::compile_v0_transaction` with a single winner or verifier claim.
+Set the auction program ID on the sender and let it add the compute budget.
+Pass the signed transaction, blockhash and last valid block height to
+`TxSender::send_and_confirm_compiled_claim`.
+
+When a node returns only text, the sender reads the error from the last
+program failure line. That line must name the configured auction program.
+`TxSendError::is_terminal_claim_error()` tells the caller to stop retrying.
+It covers both an earlier claim and a passed deadline, so it cannot prove payment.
+
 ## Building
 
 The optional `parser` feature exposes `parser::parse_instruction` for RPC clients.
