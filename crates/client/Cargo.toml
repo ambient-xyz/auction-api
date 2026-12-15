@@ -10,9 +10,9 @@ description = "Solana instruction builders, PDA helpers, and transaction client 
 
 [dependencies]
 ambient-auction-api = { version = "0.1.0", path = "../..", features = ["client"] }
+ambient-auction-transaction = { version = "0.1.0", path = "../transaction" }
 bincode = "1.3.3"
 borsh = "1.8.1"
-log = "0.4"
 num-derive = "0.4"
 num-traits = "0.2"
 solana-account = "2.2.1"
