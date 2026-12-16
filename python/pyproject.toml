@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ambient-auction-miner-idl"
+version = "0.1.0"
+description = "Rust-generated Codama IDL bindings for Ambient auction miners"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "solders==0.28.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ambient_auction_miner_idl = ["py.typed"]

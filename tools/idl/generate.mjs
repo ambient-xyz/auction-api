@@ -382,10 +382,28 @@ function collectFiles(directory) {
   return results;
 }
 
+const codamaJson = `${JSON.stringify(codama, null, 2)}\n`;
+const codamaTmpPath = join(temporary, 'codama.json');
+const pythonTmpDir = join(temporary, 'python');
+writeFileSync(codamaTmpPath, codamaJson);
+const generatedPython = spawnSync(
+  'python3',
+  [join(root, 'tools', 'idl', 'miner_python.py'), '--idl', codamaTmpPath, '--out-dir', pythonTmpDir],
+  { cwd: root, stdio: 'inherit' },
+);
+if (generatedPython.status !== 0) {
+  rmSync(temporary, { recursive: true, force: true });
+  process.exit(generatedPython.status ?? 1);
+}
+
 const outputs = new Map([
   [join(outputRoot, 'idl', 'ambient_auction_v2.json'), `${JSON.stringify(shank, null, 2)}\n`],
-  [join(outputRoot, 'codama', 'ambient_auction_v2.json'), `${JSON.stringify(codama, null, 2)}\n`],
+  [join(outputRoot, 'codama', 'ambient_auction_v2.json'), codamaJson],
   [join(outputRoot, 'idl', 'REFERENCE.md'), renderReference(shank, codama)],
+  [
+    join(outputRoot, 'python', 'src', 'ambient_auction_miner_idl', '__init__.py'),
+    readFileSync(join(pythonTmpDir, '__init__.py'), 'utf8'),
+  ],
 ]);
 
 const generatedRustDir = join(outputRoot, 'crates', 'client', 'src', 'generated');

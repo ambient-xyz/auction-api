@@ -1,4 +1,8 @@
-use ambient_auction_api::{LAMPORTS_PER_AMB, MICRO_LAMPORTS_PER_LAMPORT, MinerFluxBalance};
+use ambient_auction_api::{
+    AccountDiscriminator, AccountHeaderV1, LAMPORTS_PER_AMB, MICRO_LAMPORTS_PER_LAMPORT,
+    MinerFluxBalance, RawBundleEscrowV2Data as Escrow, error::AuctionError,
+    instruction::AuctionInstruction,
+};
 use ambient_auction_client::{ID, sdk};
 use serde_json::{Value, json};
 use solana_sdk::{instruction::Instruction, pubkey::Pubkey};
@@ -42,6 +46,7 @@ fn balance_case(name: &str, bytes: &[u8]) -> Value {
         json!({
             "parts": [b.amb, u64::from(b.lamports), u64::from(b.micro_lamports)],
             "whole": b.whole_lamports(),
+            "backing": b.backing_lamports(),
         })
     });
     json!({ "name": name, "bytes": bytes, "decoded": decoded })
@@ -52,12 +57,18 @@ fn main() {
     let valid = zero
         .credit(2 * LAMPORTS_PER_AMB + 17, 39)
         .expect("small fixture credit");
+    let max_whole_amb = u64::MAX / LAMPORTS_PER_AMB;
+    let max_whole_lamports =
+        u32::try_from(u64::MAX % LAMPORTS_PER_AMB).expect("remainder fits u32");
     let mut wrong_tag = valid;
     wrong_tag.header.discriminator = wrong_tag.header.discriminator.wrapping_add(1);
     let mut wrong_version = valid;
     wrong_version.header.version = wrong_version.header.version.wrapping_add(1);
     let mut nonzero_reserved = valid;
     nonzero_reserved.header._reserved[0] = 1;
+    let mut nonzero_flags = valid;
+    nonzero_flags.header.flags = 1;
+
     let mut balances: Vec<_> = [
         ("empty", zero),
         ("credit", valid),
@@ -65,6 +76,24 @@ fn main() {
             "fraction only",
             MinerFluxBalance {
                 micro_lamports: 87,
+                ..zero
+            },
+        ),
+        (
+            "max whole no fraction",
+            MinerFluxBalance {
+                amb: max_whole_amb,
+                lamports: max_whole_lamports,
+                micro_lamports: 0,
+                ..zero
+            },
+        ),
+        (
+            "max whole backing overflow",
+            MinerFluxBalance {
+                amb: max_whole_amb,
+                lamports: max_whole_lamports,
+                micro_lamports: 1,
                 ..zero
             },
         ),
@@ -78,6 +107,7 @@ fn main() {
         ("wrong discriminator", wrong_tag),
         ("wrong version", wrong_version),
         ("nonzero reserved bytes", nonzero_reserved),
+        ("nonzero header flags", nonzero_flags),
         (
             "lamport overflow",
             MinerFluxBalance {
@@ -96,15 +126,42 @@ fn main() {
     .iter()
     .map(|(name, v)| balance_case(name, bytemuck::bytes_of(v)))
     .collect();
+
     let bytes = bytemuck::bytes_of(&valid);
     balances.push(balance_case("short account", &bytes[..bytes.len() - 1]));
     let mut long = bytes.to_vec();
     long.push(0);
     balances.push(balance_case("long account", &long));
+
+    let constants = json!({
+        "program_id": ID.to_string(),
+        "vote_program_id": solana_vote_interface::program::ID.to_string(),
+        "claim_winner_lstake_v2_tag": u8::from(AuctionInstruction::ClaimWinnerLstakeV2),
+        "claim_verifier_lstake_v2_tag": u8::from(AuctionInstruction::ClaimVerifierLstakeV2),
+        "withdraw_flux_earnings_tag": u8::from(AuctionInstruction::WithdrawFluxEarnings),
+        "account_header_len": AccountHeaderV1::LEN,
+        "bundle_escrow_discriminator": u8::from(AccountDiscriminator::BundleEscrowV2),
+        "bundle_escrow_sizes_by_version": {
+            "1": [Escrow::LEN_V1],
+            "2": [Escrow::LEN_V2],
+            "3": [Escrow::LEN_V3],
+            "4": [Escrow::LEN_V4_ORIGINAL, Escrow::LEN_V4],
+        },
+        "miner_flux_balance_discriminator": u8::from(AccountDiscriminator::MinerFluxBalance),
+        "miner_flux_balance_size": MinerFluxBalance::LEN,
+        "miner_flux_balance_header": bytemuck::bytes_of(&zero.header),
+        "lamports_per_amb": LAMPORTS_PER_AMB,
+        "micro_lamports_per_lamport": MICRO_LAMPORTS_PER_LAMPORT,
+        "reward_already_claimed_code": AuctionError::RewardAlreadyClaimed.code(),
+        "insufficient_escrow_balance_code": AuctionError::InsufficientEscrowBalance.code(),
+        "claim_deadline_passed_code": AuctionError::ClaimDeadlinePassed.code(),
+    });
+
     println!(
         "{}",
         json!({
             "programs": [program_cases(ID), program_cases(Pubkey::new_from_array([99; 32]))],
+            "constants": constants,
             "balances": balances,
         })
     );
