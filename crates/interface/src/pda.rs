@@ -19,6 +19,7 @@ pub fn create_program_address(
     #[cfg(target_os = "solana")]
     {
         pinocchio::pubkey::create_program_address(seeds, program_id)
+            .map_err(|_| ProgramError::InvalidSeeds)
     }
     #[cfg(not(target_os = "solana"))]
     {

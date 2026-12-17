@@ -10,7 +10,7 @@ description = "Solana instruction builders, PDA helpers, and transaction client 
 
 [dependencies]
 ambient-auction-api = { version = "0.1.0", path = "../..", features = ["client"] }
-ambient-auction-transaction = { version = "0.1.0", path = "../transaction" }
+ambient-auction-transaction = { version = "0.1.0", path = "../transaction", optional = true }
 bincode = "1.3.3"
 borsh = "1.8.1"
 num-derive = "0.4"
@@ -32,7 +32,8 @@ thiserror = "2.0"
 tokio = { version = "1", features = ["sync", "time"] }
 
 [features]
-default = []
+default = ["transaction"]
+transaction = ["dep:ambient-auction-transaction"]
 fetch = []
 
 [dev-dependencies]

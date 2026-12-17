@@ -8,6 +8,8 @@ ordering, or account layouts are therefore protocol changes.
 ## Sending Solana transactions
 
 Use `ambient-auction-transaction` directly or through `ambient_auction_client::transaction`.
+The client enables the `transaction` feature by default. Consumers that only build
+instructions can set `default-features = false` to omit both transaction senders.
 The crate accepts Solana SDK 2.x instructions and signers for any program.
 It uses Solana's v1 compiler and `wincode` to encode the transaction.
 The validator and RPC provider must support v1 and transaction history.
@@ -33,6 +35,9 @@ It shares the confirmation loop with the v1 sender.
 
 `AccountLayoutVersion::V4` combines lifecycle, Small credit, and pricing metadata.
 Lifecycle metadata records page allocation, deadlines, and credit amounts.
+Use `pre_replay_dispute_round()` for the original program and `replay_dispute_round()`
+for programs with replay enabled. The two layouts share the same V4 header.
+The account decoder shows both readings because round 1 can also be a replay flag.
 New V4 escrows use 672 bytes, and new V4 verifier pages use 1,232 bytes.
 The readers also accept the original 656-byte escrows and 1,200-byte verifier pages.
 Both readers reject headers 5 and 6 and retired lengths of 616 and 904 bytes.

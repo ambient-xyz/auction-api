@@ -1,11 +1,14 @@
 #[allow(clippy::all, unused_imports)]
 pub mod generated;
 pub mod sdk;
+#[cfg(feature = "transaction")]
 pub mod tx_sender;
 
+#[cfg(feature = "transaction")]
 pub use ambient_auction_transaction as transaction;
 pub use generated::{accounts, errors, instructions, programs, shared, types};
 pub use programs::AMBIENT_AUCTION_V2_ID;
+#[cfg(feature = "transaction")]
 pub use tx_sender::{
     CompiledV0Transaction, ComputeBudgetConfig, TransactionFailureDetails, TxSendConfig,
     TxSendError, TxSender,
