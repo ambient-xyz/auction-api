@@ -19,6 +19,7 @@ pub(crate) mod r#bundle_verifier_page_v4;
 pub(crate) mod r#bundle_verifier_page_v4_original;
 pub(crate) mod r#config_policy_v2;
 pub(crate) mod r#miner_flux_balance;
+pub(crate) mod r#replay_class_removal_v1;
 
 pub use self::r#bundle_escrow_v1::*;
 pub use self::r#bundle_escrow_v2::*;
@@ -34,3 +35,4 @@ pub use self::r#bundle_verifier_page_v4::*;
 pub use self::r#bundle_verifier_page_v4_original::*;
 pub use self::r#config_policy_v2::*;
 pub use self::r#miner_flux_balance::*;
+pub use self::r#replay_class_removal_v1::*;

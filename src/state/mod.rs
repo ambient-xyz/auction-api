@@ -5,6 +5,7 @@ pub mod bundle_verifier_page_v2;
 pub mod config_policy_v2;
 pub mod flux_earnings;
 pub mod layout;
+pub mod replay_class_removal_v1;
 pub mod request_tier;
 
 pub use bundle_escrow_v2::*;
@@ -14,6 +15,7 @@ pub use bundle_verifier_page_v2::*;
 pub use config_policy_v2::*;
 pub use flux_earnings::*;
 pub use layout::*;
+pub use replay_class_removal_v1::*;
 pub use request_tier::*;
 
 #[cfg(feature = "serde")]

@@ -45,3 +45,18 @@ The account decoder prints both interpretations as `pre_replay_dispute_round` an
 Derive the miner balance address with the target program ID and miner public key.
 The miner signs to withdraw whole lamports. The program leaves the fractional earnings in that account.
 [Balance layout](../src/state/flux_earnings.rs)
+
+### Replay class removals
+
+This layout is proposed for ENG-914. It does not add a program instruction.
+Derive the address under the target auction program with `replay_class_removal_v1`, the 32 raw bytes of the class ID and the verifier node public key, in that order.
+Check the address, program owner and non-executable flag before reading the data.
+
+The first administrative removal creates the account with a count of one.
+Require exactly 16 bytes, the header `0e 01 00 00 00 00 00 00` and a positive little-endian `u64` count.
+Generated clients expose the raw fields. Reject a stored zero or malformed data.
+
+Before the first removal, the logical count is zero. A signer may infer this only from a complete, current, finalized read of the derived address on the trusted chain.
+The account must be absent or an empty, non-executable System Program account, including one funded in advance.
+Withhold signatures on a failed or stale read, a pending removal, a count below the last recorded count, or a missing account after a known removal.
+[Validated Rust reader](../src/state/replay_class_removal_v1.rs)

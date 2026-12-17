@@ -1,7 +1,7 @@
 use ambient_auction_api::{
     BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED, BUNDLE_ESCROW_V2_SEED,
     BUNDLE_VERIFICATION_DISPUTE_V2_SEED, BUNDLE_VERIFIER_PAGE_V2_SEED, CONFIG_POLICY_V2_SEED,
-    CONFIG_SEED, MINER_FLUX_BALANCE_SEED, PUBKEY_BYTES,
+    CONFIG_SEED, MINER_FLUX_BALANCE_SEED, PUBKEY_BYTES, REPLAY_CLASS_REMOVAL_V1_SEED,
 };
 use solana_sdk::pubkey::Pubkey;
 
@@ -41,6 +41,23 @@ pub fn find_config_policy_v2(target_program_id: Pubkey) -> Pubkey {
 pub fn miner_flux_balance_address(target_program_id: Pubkey, miner: Pubkey) -> Pubkey {
     Pubkey::find_program_address(
         &[MINER_FLUX_BALANCE_SEED, miner.as_ref()],
+        &target_program_id,
+    )
+    .0
+}
+
+/// Derives the removal counter for one replay class and verifier node.
+pub fn find_replay_class_removal_v1(
+    target_program_id: Pubkey,
+    class_id: [u8; 32],
+    node: Pubkey,
+) -> Pubkey {
+    Pubkey::find_program_address(
+        &[
+            REPLAY_CLASS_REMOVAL_V1_SEED,
+            class_id.as_ref(),
+            node.as_ref(),
+        ],
         &target_program_id,
     )
     .0

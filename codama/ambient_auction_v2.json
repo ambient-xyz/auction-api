@@ -1410,6 +1410,171 @@
             "size": 1568
           }
         ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "replayClassRemovalV1",
+        "size": 16,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "removalSeq",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "replayClassRemovalV1"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 14
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 2,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 3,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 4,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 5,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 6,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 7,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 16
+          }
+        ]
       }
     ],
     "instructions": [
@@ -7928,6 +8093,19 @@
       },
       {
         "kind": "constantNode",
+        "name": "replayClassRemovalV1AccountSize",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u64",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 16
+        }
+      },
+      {
+        "kind": "constantNode",
         "name": "accountLayoutVersionV1",
         "type": {
           "kind": "numberTypeNode",
@@ -8060,6 +8238,18 @@
         "value": {
           "kind": "stringValueNode",
           "string": "miner_flux_balance"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "replayClassRemovalV1Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "replay_class_removal_v1"
         }
       },
       {
@@ -8514,6 +8704,41 @@
           {
             "kind": "variablePdaSeedNode",
             "name": "miner",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "pdaNode",
+        "name": "replayClassRemovalV1",
+        "seeds": [
+          {
+            "kind": "constantPdaSeedNode",
+            "type": {
+              "kind": "stringTypeNode",
+              "encoding": "utf8"
+            },
+            "value": {
+              "kind": "stringValueNode",
+              "string": "replay_class_removal_v1"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "classId",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "nodePubkey",
             "type": {
               "kind": "publicKeyTypeNode"
             }
