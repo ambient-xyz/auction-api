@@ -31,19 +31,21 @@ use solana_sdk::{
     transaction::{TransactionError, VersionedTransaction},
 };
 use tokio::sync::{Mutex as AsyncMutex, RwLock};
-use tokio::time::{Instant, sleep, timeout};
 
+use crate::instructions::{
+    CLAIM_VERIFIER_LSTAKE_V2_DISCRIMINATOR, CLAIM_WINNER_LSTAKE_V2_DISCRIMINATOR,
+};
 use crate::sdk::{
     AuctionProgramError, AuctionTransactionError, DecodedTransactionError,
     decode_transaction_error_with_instructions,
 };
+use crate::transaction;
 
 /// Solana JSON-RPC `getMultipleAccounts` maximum pubkeys per request.
 const MAX_MULTIPLE_ACCOUNTS: usize = 100;
 const COMPUTE_BUDGET_SET_COMPUTE_UNIT_LIMIT_DISCRIMINATOR: u8 = 2;
 const COMPUTE_BUDGET_SET_COMPUTE_UNIT_PRICE_DISCRIMINATOR: u8 = 3;
 
-const MIN_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_millis(250);
 const DEFAULT_REBROADCAST_INTERVAL: Duration = Duration::from_secs(2);
 const DEFAULT_CONFIRMATION_TIMEOUT: Duration = Duration::from_secs(60);
@@ -224,19 +226,6 @@ impl TxSendConfig {
             ..RpcSendTransactionConfig::default()
         }
     }
-
-    fn rebroadcast_transaction_config(&self) -> RpcSendTransactionConfig {
-        RpcSendTransactionConfig {
-            skip_preflight: true,
-            preflight_commitment: Some(self.commitment.commitment),
-            max_retries: Some(0),
-            ..RpcSendTransactionConfig::default()
-        }
-    }
-
-    fn effective_poll_interval(&self) -> Duration {
-        self.poll_interval.max(MIN_POLL_INTERVAL)
-    }
 }
 
 /// A compiled and signed v0 [`VersionedTransaction`] together with its prepared instructions.
@@ -246,6 +235,41 @@ pub struct CompiledV0Transaction {
     pub prepared_instructions: Vec<Instruction>,
     pub prepended_compute_budget_count: usize,
     pub serialized_len: usize,
+}
+
+impl CompiledV0Transaction {
+    fn reward_claim_index(&self, program: Pubkey) -> Option<u8> {
+        let (claim, prefix) = self.prepared_instructions.split_last()?;
+        if claim.program_id != program
+            || !matches!(
+                claim.data.as_slice(),
+                [CLAIM_WINNER_LSTAKE_V2_DISCRIMINATOR | CLAIM_VERIFIER_LSTAKE_V2_DISCRIMINATOR]
+            )
+            || prefix.len() != self.prepended_compute_budget_count
+            || prefix
+                .iter()
+                .any(|ix| ix.program_id != compute_budget::id())
+        {
+            return None;
+        }
+        // Decode failures against the programs in the signed message. Callers can
+        // supply the prepared instructions and signed transaction independently.
+        let VersionedMessage::V0(message) = &self.transaction.message else {
+            return None;
+        };
+        if message.instructions.len() != self.prepared_instructions.len() {
+            return None;
+        }
+        for (wire, ix) in message.instructions.iter().zip(&self.prepared_instructions) {
+            let key = message
+                .account_keys
+                .get(usize::from(wire.program_id_index))?;
+            if *key != ix.program_id || wire.data != ix.data {
+                return None;
+            }
+        }
+        u8::try_from(prefix.len()).ok()
+    }
 }
 
 /// Details of a failed transaction simulation or on-chain execution.
@@ -300,6 +324,9 @@ pub enum TxSendError {
 
     #[error("v0 transaction size {serialized_len} exceeds packet limit {limit}")]
     TransactionTooLarge { serialized_len: usize, limit: usize },
+
+    #[error("expected one winner or verifier claim for the configured auction program")]
+    InvalidClaimInstruction,
 
     #[error("{0}")]
     TransactionFailed(#[source] Box<TransactionFailureDetails>),
@@ -427,10 +454,10 @@ pub fn decode_address_lookup_table_account(
     })
 }
 
-enum SignatureStatus {
-    Missing,
-    Pending,
-    Complete(Result<Signature, TxSendError>),
+#[derive(Clone, Copy)]
+enum SendMode {
+    Standard,
+    RewardClaim { instruction_index: u8 },
 }
 
 /// Shared v0 + Address Lookup Table transaction compiler and block-height confirmation sender.
@@ -655,153 +682,125 @@ impl TxSender {
         last_valid_block_height: u64,
         cancel: Option<&AtomicBool>,
     ) -> Result<Signature, TxSendError> {
-        let send_config = self.config.send_transaction_config();
-        let rebroadcast_config = self.config.rebroadcast_transaction_config();
-        let poll_interval = self.config.effective_poll_interval();
-        let signature = self
-            .rpc
-            .send_transaction_with_config(&compiled.transaction, send_config)
-            .await
-            .map_err(|error| {
-                self.decode_rpc_send_error(
-                    error,
-                    &compiled.prepared_instructions,
-                    compiled.prepended_compute_budget_count,
-                )
-            })?;
-        let mut last_broadcast = Instant::now();
-
-        let confirmation = async {
-            loop {
-                let pending = match self
-                    .check_signature_status(
-                        signature,
-                        &compiled.prepared_instructions,
-                        compiled.prepended_compute_budget_count,
-                    )
-                    .await
-                {
-                    Ok(SignatureStatus::Complete(outcome)) => return outcome,
-                    Ok(SignatureStatus::Pending) => true,
-                    Ok(SignatureStatus::Missing) => false,
-                    Err(error) => {
-                        log::debug!(
-                            "transient RPC error polling signature status for {signature}: {error}"
-                        );
-                        false
-                    }
-                };
-
-                if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
-                    return Err(TxSendError::Cancelled {
-                        signature: Box::new(signature),
-                    });
-                }
-                // A landed transaction can reach the requested commitment after its
-                // blockhash expires. Only a missing signature can expire here.
-                if pending {
-                    sleep(poll_interval).await;
-                    continue;
-                }
-
-                match self
-                    .rpc
-                    .get_block_height_with_commitment(self.config.commitment)
-                    .await
-                {
-                    Ok(block_height) if block_height > last_valid_block_height => {
-                        match self
-                            .check_signature_status(
-                                signature,
-                                &compiled.prepared_instructions,
-                                compiled.prepended_compute_budget_count,
-                            )
-                            .await
-                        {
-                            Ok(SignatureStatus::Complete(outcome)) => return outcome,
-                            Ok(SignatureStatus::Pending) => {}
-                            Ok(SignatureStatus::Missing) => {
-                                return Err(TxSendError::BlockhashExpired {
-                                    signature: Box::new(signature),
-                                    block_height,
-                                    last_valid_block_height,
-                                });
-                            }
-                            Err(error) => {
-                                log::debug!(
-                                    "transient RPC error on final signature status check for {signature}: {error}"
-                                );
-                            }
-                        }
-                        sleep(poll_interval).await;
-                        continue;
-                    }
-                    Ok(_) => {}
-                    Err(error) => {
-                        log::debug!(
-                            "transient RPC error polling block height for {signature}: {error}"
-                        );
-                    }
-                }
-
-                sleep(poll_interval).await;
-                if last_broadcast.elapsed() >= self.config.rebroadcast_interval {
-                    if let Err(error) = self
-                        .rpc
-                        .send_transaction_with_config(&compiled.transaction, rebroadcast_config)
-                        .await
-                    {
-                        log::debug!(
-                            "transient RPC error rebroadcasting transaction {signature}: {error}"
-                        );
-                    }
-                    last_broadcast = Instant::now();
-                }
-            }
-        };
-
-        match timeout(self.config.confirmation_timeout, confirmation).await {
-            Ok(result) => result,
-            Err(_) => Err(TxSendError::ConfirmationTimeout {
-                signature: Box::new(signature),
-                timeout: self.config.confirmation_timeout,
-                recent_blockhash,
-            }),
-        }
+        self.send_compiled(
+            compiled,
+            recent_blockhash,
+            last_valid_block_height,
+            cancel,
+            SendMode::Standard,
+        )
+        .await
     }
 
-    async fn check_signature_status(
+    /// Sends a single winner or verifier claim built by [`Self::compile_v0_transaction`].
+    ///
+    /// If RPC returns only text, the last program failure must name the configured
+    /// auction program and include its error on the same line. A rebroadcast can
+    /// also report that the reward was claimed or its deadline passed.
+    ///
+    /// # Errors
+    /// Returns [`TxSendError::InvalidClaimInstruction`] for other instructions.
+    /// Call [`TxSendError::is_terminal_claim_error`] to identify the two outcomes
+    /// that end retries. Other errors have the same meaning as for
+    /// [`Self::send_and_confirm_compiled`].
+    pub async fn send_and_confirm_compiled_claim(
         &self,
-        signature: Signature,
-        prepared_instructions: &[Instruction],
-        prepended_count: usize,
-    ) -> Result<SignatureStatus, Box<RpcClientError>> {
-        let statuses = self
-            .rpc
-            .get_signature_statuses(&[signature])
-            .await
-            .map_err(Box::new)?;
-        let [status]: [_; 1] = statuses.value.try_into().map_err(|_| {
-            RpcClientError::from(RpcClientErrorKind::Custom(
-                "expected one status from getSignatureStatuses".into(),
-            ))
+        compiled: &CompiledV0Transaction,
+        recent_blockhash: Hash,
+        last_valid_block_height: u64,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Signature, TxSendError> {
+        let instruction_index = compiled
+            .reward_claim_index(self.config.auction_program_id)
+            .ok_or(TxSendError::InvalidClaimInstruction)?;
+        self.send_compiled(
+            compiled,
+            recent_blockhash,
+            last_valid_block_height,
+            cancel,
+            SendMode::RewardClaim { instruction_index },
+        )
+        .await
+    }
+
+    async fn send_compiled(
+        &self,
+        compiled: &CompiledV0Transaction,
+        recent_blockhash: Hash,
+        last_valid_block_height: u64,
+        cancel: Option<&AtomicBool>,
+        mode: SendMode,
+    ) -> Result<Signature, TxSendError> {
+        let bytes = bincode::serialize(&compiled.transaction)
+            .map_err(|err| TxSendError::Serialize(err.to_string()))?;
+        let tx = transaction::SignedTransaction::from_wire(&bytes).map_err(|err| match err {
+            transaction::Error::TooLarge {
+                serialized_len,
+                limit,
+            } => TxSendError::TransactionTooLarge {
+                serialized_len,
+                limit,
+            },
+            err => TxSendError::Signer(SignerError::InvalidInput(err.to_string())),
         })?;
-        let Some(status) = status else {
-            return Ok(SignatureStatus::Missing);
+        let policy = transaction::ConfirmationPolicy {
+            commitment: self.config.commitment,
+            poll_interval: self.config.poll_interval,
+            rebroadcast_interval: self.config.rebroadcast_interval,
+            confirmation_timeout: self.config.confirmation_timeout,
         };
-        if !status.satisfies_commitment(self.config.commitment) {
-            return Ok(SignatureStatus::Pending);
+        if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            return Err(TxSendError::Cancelled {
+                signature: Box::new(tx.signature()),
+            });
         }
-        let outcome = match status.err {
-            Some(tx_error) => Err(self.build_transaction_failed_error(
-                Some(signature),
-                tx_error,
-                prepared_instructions,
-                prepended_count,
-            )),
-            None => Ok(signature),
-        };
-        Ok(SignatureStatus::Complete(outcome))
+        let decode = |error: &RpcClientError| self.decode_rpc_send_error(error, compiled, mode);
+        transaction::broadcast(&self.rpc, &tx, self.config.send_transaction_config())
+            .await
+            .map_err(|error| decode(&error).unwrap_or_else(|| error.into()))?;
+        transaction::confirm_with_rebroadcast(
+            &self.rpc,
+            &tx,
+            last_valid_block_height,
+            policy,
+            cancel,
+            None,
+            |error| {
+                if matches!(mode, SendMode::RewardClaim { .. })
+                    && decode(&error).is_some_and(|failure| failure.is_terminal_claim_error())
+                {
+                    return Err(transaction::Error::Rpc(Box::new(error)));
+                }
+                Ok(())
+            },
+        )
+        .await
+        .map_err(|error| match error {
+            transaction::Error::Rpc(error) => decode(&error).unwrap_or(TxSendError::Rpc(error)),
+            transaction::Error::TransactionFailed(error) => self.build_transaction_failed_error(
+                Some(tx.signature()),
+                error,
+                &compiled.prepared_instructions,
+                compiled.prepended_compute_budget_count,
+            ),
+            transaction::Error::BlockhashExpired {
+                block_height,
+                last_valid_block_height,
+            } => TxSendError::BlockhashExpired {
+                signature: Box::new(tx.signature()),
+                block_height,
+                last_valid_block_height,
+            },
+            transaction::Error::ConfirmationTimeout => TxSendError::ConfirmationTimeout {
+                signature: Box::new(tx.signature()),
+                timeout: self.config.confirmation_timeout,
+                recent_blockhash,
+            },
+            transaction::Error::Cancelled => TxSendError::Cancelled {
+                signature: Box::new(tx.signature()),
+            },
+            err => TxSendError::Serialize(err.to_string()),
+        })
     }
 
     fn build_transaction_failed_error(
@@ -829,31 +828,37 @@ impl TxSender {
 
     fn decode_rpc_send_error(
         &self,
-        error: RpcClientError,
-        prepared_instructions: &[Instruction],
-        prepended_count: usize,
-    ) -> TxSendError {
-        if let Some(tx_error) = error.get_transaction_error() {
-            return self.build_transaction_failed_error(
-                None,
-                tx_error,
-                prepared_instructions,
-                prepended_count,
-            );
-        }
-        if let Some((wire_idx, code)) = extract_custom_error_from_rpc_message(
-            &error,
+        error: &RpcClientError,
+        compiled: &CompiledV0Transaction,
+        mode: SendMode,
+    ) -> Option<TxSendError> {
+        let prepared_instructions = &compiled.prepared_instructions;
+        let prepended_count = compiled.prepended_compute_budget_count;
+        let tx_error = error.get_transaction_error().or_else(|| {
+            let (wire_idx, code) = match mode {
+                SendMode::Standard => extract_custom_error_from_rpc_message(
+                    error,
+                    prepared_instructions,
+                    self.config.auction_program_id,
+                ),
+                SendMode::RewardClaim { instruction_index } => claim_error_from_rpc_message(
+                    error,
+                    instruction_index,
+                    self.config.auction_program_id,
+                )
+                .map(|code| (instruction_index, code)),
+            }?;
+            Some(TransactionError::InstructionError(
+                wire_idx,
+                InstructionError::Custom(code),
+            ))
+        })?;
+        Some(self.build_transaction_failed_error(
+            None,
+            tx_error,
             prepared_instructions,
-            self.config.auction_program_id,
-        ) {
-            return self.build_transaction_failed_error(
-                None,
-                TransactionError::InstructionError(wire_idx, InstructionError::Custom(code)),
-                prepared_instructions,
-                prepended_count,
-            );
-        }
-        TxSendError::Rpc(Box::new(error))
+            prepended_count,
+        ))
     }
 }
 
@@ -868,18 +873,61 @@ fn parse_instruction_index_from_rpc_message(message: &str) -> Option<Result<u8, 
     Some(digits.parse::<u8>().map_err(|_| ()))
 }
 
+fn rpc_error_message(error: &RpcClientError) -> Option<&str> {
+    match error.kind() {
+        RpcClientErrorKind::RpcError(
+            RpcError::RpcResponseError { message, .. } | RpcError::ForUser(message),
+        )
+        | RpcClientErrorKind::Custom(message) => Some(message),
+        _ => None,
+    }
+}
+
+fn claim_error_from_rpc_message(
+    error: &RpcClientError,
+    instruction_index: u8,
+    auction_program_id: Pubkey,
+) -> Option<u32> {
+    let message = rpc_error_message(error)?;
+    if let Some(index) = parse_instruction_index_from_rpc_message(message)
+        && index != Ok(instruction_index)
+    {
+        return None;
+    }
+    // A nested program can fail first with a completely different custom code.
+    let (program, failure) = message.lines().rev().find_map(|line| {
+        let line = line.trim();
+        let line = line
+            .strip_prefix("Transaction simulation failed: ")
+            .unwrap_or(line);
+        let line = match line.strip_prefix("Error processing Instruction ") {
+            Some(rest) => rest.split_once(": ")?.1,
+            None => line,
+        };
+        line.strip_prefix("Program ")?.split_once(" failed:")
+    })?;
+    if program.trim().parse::<Pubkey>().ok()? != auction_program_id {
+        return None;
+    }
+    let failure = failure.trim();
+    if let Some(hex) = failure.strip_prefix("custom program error: 0x") {
+        return u32::from_str_radix(hex, 16).ok();
+    }
+    [
+        AuctionError::RewardAlreadyClaimed,
+        AuctionError::ClaimDeadlinePassed,
+    ]
+    .into_iter()
+    .find(|err| failure == err.name() || failure == err.message())
+    .map(|err| err.code())
+}
+
 fn extract_custom_error_from_rpc_message(
     error: &RpcClientError,
     prepared_instructions: &[Instruction],
     auction_program_id: Pubkey,
 ) -> Option<(u8, u32)> {
-    let message = match error.kind() {
-        RpcClientErrorKind::RpcError(
-            RpcError::RpcResponseError { message, .. } | RpcError::ForUser(message),
-        )
-        | RpcClientErrorKind::Custom(message) => message.as_str(),
-        _ => return None,
-    };
+    let message = rpc_error_message(error)?;
 
     let marker = "custom program error: 0x";
     let hex_start = message.find(marker)? + marker.len();
@@ -924,6 +972,7 @@ mod tests {
     use std::collections::{HashMap, VecDeque};
     use std::sync::Mutex;
     use std::sync::atomic::AtomicUsize;
+    use tokio::time::{Instant, timeout};
 
     use ambient_auction_api::VerificationVerdictV2;
     use async_trait::async_trait;
@@ -968,6 +1017,7 @@ mod tests {
         last_valid_block_height: u64,
         block_height: AtomicUsize,
         get_block_height_calls: AtomicUsize,
+        height_requested: AtomicBool,
         is_blockhash_valid_calls: AtomicUsize,
         get_multiple_accounts_calls: AtomicUsize,
         accounts: Mutex<HashMap<Pubkey, Account>>,
@@ -975,6 +1025,7 @@ mod tests {
         multiple_accounts_gate: Mutex<Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>>,
         preflight_error: Mutex<Option<TransactionError>>,
         custom_rpc_message_error: Mutex<Option<String>>,
+        rebroadcast_error: Mutex<Option<String>>,
         block_height_errors: Mutex<VecDeque<String>>,
         signature_statuses: Mutex<VecDeque<MockSignatureStatus>>,
         sent_transactions: Mutex<Vec<RecordedSentTx>>,
@@ -987,6 +1038,7 @@ mod tests {
                 last_valid_block_height: 500,
                 block_height: AtomicUsize::new(490),
                 get_block_height_calls: AtomicUsize::new(0),
+                height_requested: AtomicBool::new(false),
                 is_blockhash_valid_calls: AtomicUsize::new(0),
                 get_multiple_accounts_calls: AtomicUsize::new(0),
                 accounts: Mutex::new(HashMap::new()),
@@ -994,6 +1046,7 @@ mod tests {
                 multiple_accounts_gate: Mutex::new(None),
                 preflight_error: Mutex::new(None),
                 custom_rpc_message_error: Mutex::new(None),
+                rebroadcast_error: Mutex::new(None),
                 block_height_errors: Mutex::new(VecDeque::new()),
                 signature_statuses: Mutex::new(VecDeque::new()),
                 sent_transactions: Mutex::new(Vec::new()),
@@ -1079,6 +1132,7 @@ mod tests {
                     },
                 })),
                 RpcRequest::GetBlockHeight => {
+                    self.0.height_requested.store(true, Ordering::Relaxed);
                     self.0
                         .get_block_height_calls
                         .fetch_add(1, Ordering::Relaxed);
@@ -1100,6 +1154,14 @@ mod tests {
                     }))
                 }
                 RpcRequest::SendTransaction => {
+                    if params[1]["skipPreflight"] == true
+                        && let Some(msg) = self.0.rebroadcast_error.lock().unwrap().take()
+                    {
+                        return Err(RpcClientError::new_with_request(
+                            RpcClientErrorKind::RpcError(RpcError::ForUser(msg)),
+                            RpcRequest::SendTransaction,
+                        ));
+                    }
                     if let Some(tx_err) = self.0.preflight_error.lock().unwrap().take() {
                         return Err(RpcClientError::new_with_request(
                             RpcClientErrorKind::RpcError(RpcError::RpcResponseError {
@@ -1438,6 +1500,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancel_before_send_keeps_the_v0_packet_local() {
+        let payer = Keypair::new();
+        let (sender, state) = build_mock_tx_sender(TxSendConfig::default());
+        let ix = Instruction::new_with_bytes(crate::ID, &[16], vec![]);
+        let cancel = AtomicBool::new(true);
+        let result = sender
+            .send_and_confirm_with_cancel(&payer, &[ix], &[], Some(&cancel))
+            .await;
+        assert!(matches!(result, Err(TxSendError::Cancelled { .. })));
+        assert!(state.sent_transactions.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
     async fn send_and_confirm_expires_when_block_height_exceeds_last_valid_block_height() {
         let payer = Keypair::new();
         let ix = Instruction {
@@ -1531,6 +1606,149 @@ mod tests {
             .unwrap_err();
         assert!(log_err.is_claim_deadline_passed());
         assert!(log_err.is_terminal_claim_error());
+    }
+
+    fn compiled_claim() -> (TxSender, Arc<MockRpcState>, CompiledV0Transaction) {
+        let payer = Keypair::new();
+        let program = Pubkey::new_unique();
+        let claim = claim_winner_lstake_v2(
+            program,
+            Pubkey::new_unique(),
+            Pubkey::new_unique(),
+            payer.pubkey(),
+        );
+        let config = TxSendConfig::default()
+            .with_auction_program_id(program)
+            .with_compute_unit_limit(200_000)
+            .with_compute_unit_price(1_000)
+            .with_poll_interval(Duration::from_millis(10))
+            .with_rebroadcast_interval(Duration::ZERO);
+        let (sender, state) = build_mock_tx_sender(config);
+        let compiled = sender
+            .compile_v0_transaction(&payer, &[claim], &[], &[], state.latest_blockhash)
+            .unwrap();
+        (sender, state, compiled)
+    }
+
+    #[tokio::test]
+    async fn claim_requires_the_error_on_the_failing_auction_program_line() {
+        let (sender, state, compiled) = compiled_claim();
+        let program = sender.config().auction_program_id;
+        let other = Pubkey::new_unique();
+        for message in [
+            format!(
+                "Program {other} failed: unknown\nProgram log: Program {program} failed: custom program error: 0x2d"
+            ),
+            format!("Program {other} failed: custom program error: 0x2d"),
+            "Simulation failed: custom program error: 0x44".to_owned(),
+            format!(
+                "Program {other} failed: custom program error: 0x2d\nProgram {program} failed: unknown"
+            ),
+            format!(
+                "Program {program} failed: RewardAlreadyClaimed\nProgram {other} failed: unknown"
+            ),
+            format!(
+                "Error processing Instruction 0: Program {program} failed: custom program error: 0x44"
+            ),
+        ] {
+            *state.custom_rpc_message_error.lock().unwrap() = Some(message.clone());
+            let err = sender
+                .send_and_confirm_compiled_claim(
+                    &compiled,
+                    state.latest_blockhash,
+                    state.last_valid_block_height,
+                    None,
+                )
+                .await
+                .unwrap_err();
+            assert!(!err.is_terminal_claim_error(), "misattributed {message}");
+        }
+        for failure in [
+            "custom program error: 0x44",
+            "ClaimDeadlinePassed",
+            "Claim deadline has passed",
+        ] {
+            *state.custom_rpc_message_error.lock().unwrap() = Some(format!(
+                "Program {other} failed: custom program error: 0x2d\nProgram {program} failed: {failure}"
+            ));
+            let err = sender
+                .send_and_confirm_compiled_claim(
+                    &compiled,
+                    state.latest_blockhash,
+                    state.last_valid_block_height,
+                    None,
+                )
+                .await
+                .unwrap_err();
+            assert!(err.is_claim_deadline_passed());
+            assert_eq!(err.caller_instruction_index(), Some(0));
+        }
+    }
+
+    #[tokio::test]
+    async fn claim_rejects_a_different_signed_transaction_before_sending() {
+        let (sender, state, mut compiled) = compiled_claim();
+        let (_, _, other) = compiled_claim();
+        compiled.transaction = other.transaction;
+        let result = sender
+            .send_and_confirm_compiled_claim(
+                &compiled,
+                state.latest_blockhash,
+                state.last_valid_block_height,
+                None,
+            )
+            .await;
+        assert!(matches!(result, Err(TxSendError::InvalidClaimInstruction)));
+        assert!(state.sent_transactions.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn claim_cancellation_during_height_lookup_stops_rebroadcast() {
+        let (sender, state, compiled) = compiled_claim();
+        state
+            .signature_statuses
+            .lock()
+            .unwrap()
+            .push_back(MockSignatureStatus::NotFound);
+        let result = sender
+            .send_and_confirm_compiled_claim(
+                &compiled,
+                state.latest_blockhash,
+                state.last_valid_block_height,
+                Some(&state.height_requested),
+            )
+            .await;
+        assert!(matches!(result, Err(TxSendError::Cancelled { .. })));
+        assert_eq!(state.sent_transactions.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn claim_rebroadcast_only_stops_on_an_attributed_terminal_error() {
+        let (sender, state, compiled) = compiled_claim();
+        let program = sender.config().auction_program_id;
+        for (failed_program, terminal) in [(Pubkey::new_unique(), false), (program, true)] {
+            *state.rebroadcast_error.lock().unwrap() = Some(format!(
+                "Program {failed_program} failed: custom program error: 0x2d"
+            ));
+            state
+                .signature_statuses
+                .lock()
+                .unwrap()
+                .push_back(MockSignatureStatus::NotFound);
+            let result = sender
+                .send_and_confirm_compiled_claim(
+                    &compiled,
+                    state.latest_blockhash,
+                    state.last_valid_block_height,
+                    None,
+                )
+                .await;
+            if terminal {
+                assert!(result.is_err_and(|err| err.is_already_claimed()));
+            } else {
+                assert_eq!(result.unwrap(), compiled.transaction.signatures[0]);
+            }
+        }
     }
 
     #[test]

@@ -3,6 +3,7 @@ pub mod generated;
 pub mod sdk;
 pub mod tx_sender;
 
+pub use ambient_auction_transaction as transaction;
 pub use generated::{accounts, errors, instructions, programs, shared, types};
 pub use programs::AMBIENT_AUCTION_V2_ID;
 pub use tx_sender::{
