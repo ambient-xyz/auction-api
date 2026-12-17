@@ -32,6 +32,10 @@ The validator and RPC provider must support v1 and transaction history.
 `SignedTransaction::from_wire` accepts legacy, v0, and v1 receipts.
 The existing `TxSender` builds v0 transactions with optional address lookup tables.
 It shares the confirmation loop with the v1 sender.
+Both senders use the requested commitment to report a transaction result.
+They use `getEpochInfo` at finalized commitment to check when a blockhash expires.
+After the last valid height, the sender checks transaction history for the original signature.
+If a response is older than the latest observed slot, the sender keeps polling.
 
 ## Versioned bundle pricing
 

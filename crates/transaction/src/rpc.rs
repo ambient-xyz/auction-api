@@ -85,6 +85,20 @@ pub async fn signature_status(
     signature: Signature,
     search_history: bool,
 ) -> Result<Option<TransactionStatus>, RpcClientError> {
+    Ok(signature_status_with_slot(rpc, signature, search_history)
+        .await?
+        .1)
+}
+
+#[allow(
+    clippy::result_large_err,
+    reason = "preserve the Solana RPC client error type"
+)]
+async fn signature_status_with_slot(
+    rpc: &RpcClient,
+    signature: Signature,
+    search_history: bool,
+) -> Result<(u64, Option<TransactionStatus>), RpcClientError> {
     let response = if search_history {
         rpc.get_signature_statuses_with_history(&[signature])
             .await?
@@ -116,11 +130,12 @@ pub async fn signature_status(
             "inconsistent confirmation status and count",
         ));
     }
-    Ok(status)
+    Ok((response.context.slot, status))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ConfirmationPolicy {
+    /// Required for a reported transaction. Expiry always uses finalized state.
     pub commitment: CommitmentConfig,
     pub poll_interval: Duration,
     pub rebroadcast_interval: Duration,
@@ -213,31 +228,43 @@ pub async fn confirm_with_rebroadcast(
     let mut last_broadcast = Instant::now();
     let confirmation = async {
         let mut expired_at = None;
+        let mut latest_slot = min_context_slot.unwrap_or_default();
         loop {
             check_cancel(cancel)?;
-            let mut status = signature_status(rpc, signature, false).await;
-            if matches!(status, Ok(None)) {
+            let mut status = signature_status_with_slot(rpc, signature, false).await;
+            if let Ok((slot, _)) = &status {
+                latest_slot = latest_slot.max(*slot);
+            }
+            if matches!(status, Ok((_, None))) {
+                // A processed fork can pass the limit while the transaction is
+                // still valid. Read height and slot together from one finalized bank.
                 if expired_at.is_none()
-                    && let Ok(height) = rpc
-                        .get_block_height_with_commitment(policy.commitment)
+                    && let Ok(bank) = rpc
+                        .get_epoch_info_with_commitment(CommitmentConfig::finalized())
                         .await
-                    && height > last_valid_block_height
+                    && bank.block_height > last_valid_block_height
                 {
-                    expired_at = Some(height);
+                    expired_at = Some(bank.block_height);
+                    latest_slot = latest_slot.max(bank.absolute_slot);
                 }
                 if let Some(block_height) = expired_at {
-                    // A transaction may have landed between the poll and expiry.
-                    // Require a cache miss and a history miss in the same poll.
-                    status = signature_status(rpc, signature, true).await;
-                    if matches!(status, Ok(None)) {
+                    // An RPC pool can route the history lookup to a lagging node.
+                    status = signature_status_with_slot(rpc, signature, true).await;
+                    if let Ok((slot, None)) = &status
+                        && *slot >= latest_slot
+                    {
                         return Err(Error::BlockhashExpired {
                             block_height,
                             last_valid_block_height,
                         });
                     }
+                    if let Ok((slot, _)) = &status {
+                        latest_slot = latest_slot.max(*slot);
+                    }
                 }
             }
-            if let Ok(Some(entry)) = &status
+            if let Ok((slot, Some(entry))) = &status
+                && *slot >= latest_slot
                 && entry.satisfies_commitment(policy.commitment)
             {
                 return entry
@@ -249,7 +276,7 @@ pub async fn confirm_with_rebroadcast(
             sleep(poll).await;
             check_cancel(cancel)?;
             if expired_at.is_none()
-                && !matches!(status, Ok(Some(_)))
+                && !matches!(status, Ok((_, Some(_))))
                 && last_broadcast.elapsed() >= policy.rebroadcast_interval
             {
                 if let Err(error) = broadcast(rpc, tx, config).await {

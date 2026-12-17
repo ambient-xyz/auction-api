@@ -185,10 +185,22 @@ impl Mock {
         RpcClient::new_sender(self.clone(), RpcClientConfig::default())
     }
 
+    fn finalized_bank(&self, slot: u64, height: u64) {
+        self.reply(
+            RpcRequest::GetEpochInfo,
+            json!({"epoch": 0, "slotIndex": slot, "slotsInEpoch": 432000,
+                   "absoluteSlot": slot, "blockHeight": height}),
+        );
+    }
+
     fn statuses(&self, value: Value) {
+        self.statuses_at(100, value);
+    }
+
+    fn statuses_at(&self, slot: u64, value: Value) {
         self.reply(
             RpcRequest::GetSignatureStatuses,
-            json!({"context":{"slot":100}, "value":value}),
+            json!({"context":{"slot":slot}, "value":value}),
         );
     }
 }
@@ -203,6 +215,9 @@ impl RpcSender for Mock {
             .pop_front()
             .expect("unexpected RPC");
         assert_eq!(expected, request);
+        if request == RpcRequest::GetEpochInfo {
+            assert_eq!(params[0]["commitment"], "finalized");
+        }
         self.requests.lock().unwrap().push((request, params));
         Ok(value)
     }
@@ -327,13 +342,13 @@ async fn retry_reuses_bytes_and_waits_for_requested_commitment_after_expiry() {
         json!(tx.signature().to_string()),
     );
     mock.statuses(json!([null]));
-    mock.reply(RpcRequest::GetBlockHeight, json!(100));
+    mock.finalized_bank(100, 100);
     mock.reply(
         RpcRequest::SendTransaction,
         json!(tx.signature().to_string()),
     );
     mock.statuses(json!([null]));
-    mock.reply(RpcRequest::GetBlockHeight, json!(101));
+    mock.finalized_bank(100, 101);
     mock.statuses(json!([status(
         "processed",
         Some(TransactionError::AccountInUse)
@@ -366,12 +381,73 @@ async fn retry_reuses_bytes_and_waits_for_requested_commitment_after_expiry() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn expiry_ignores_a_processed_fork_and_keeps_the_requested_success_level() {
+    let (_, tx) = fixture();
+    let mock = Mock::default();
+    mock.statuses_at(1000, json!([null]));
+    // The processed fork is at height 501, but finalized height is only 480.
+    mock.finalized_bank(978, 480);
+    mock.statuses_at(1001, json!([status("processed", None)]));
+    let policy = ConfirmationPolicy {
+        commitment: solana_sdk::commitment_config::CommitmentConfig::processed(),
+        ..Default::default()
+    };
+    assert_eq!(
+        confirm(&mock.client(), &tx, 500, policy, None)
+            .await
+            .unwrap(),
+        tx.signature()
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn expiry_requires_history_at_least_as_recent_as_the_cache_and_finalized_bank() {
+    let (_, tx) = fixture();
+    let mock = Mock::default();
+    mock.statuses_at(1000, json!([null]));
+    mock.finalized_bank(1002, 501);
+    mock.statuses_at(1001, json!([null])); // Behind the finalized bank.
+    mock.statuses_at(1004, json!([null]));
+    mock.statuses_at(1003, json!([null])); // Behind the latest cache poll.
+    mock.statuses_at(1005, json!([status("confirmed", None)]));
+    assert_eq!(
+        confirm(&mock.client(), &tx, 500, Default::default(), None)
+            .await
+            .unwrap(),
+        tx.signature()
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stale_history_error_cannot_replace_a_later_success() {
+    let (_, tx) = fixture();
+    let mock = Mock::default();
+    mock.statuses_at(1004, json!([null]));
+    mock.finalized_bank(1002, 501);
+    mock.statuses_at(
+        999,
+        json!([status("processed", Some(TransactionError::AccountInUse))]),
+    );
+    mock.statuses_at(1005, json!([status("processed", None)]));
+    let policy = ConfirmationPolicy {
+        commitment: solana_sdk::commitment_config::CommitmentConfig::processed(),
+        ..Default::default()
+    };
+    assert_eq!(
+        confirm(&mock.client(), &tx, 500, policy, None)
+            .await
+            .unwrap(),
+        tx.signature()
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn malformed_first_poll_cannot_expire_a_payment() {
     let (_, tx) = fixture();
     let mock = Mock::default();
     mock.statuses(json!([]));
     mock.statuses(json!([null]));
-    mock.reply(RpcRequest::GetBlockHeight, json!(101));
+    mock.finalized_bank(100, 101);
     mock.statuses(json!([status("confirmed", None)]));
     assert_eq!(
         confirm(&mock.client(), &tx, 100, Default::default(), None)
@@ -389,7 +465,7 @@ async fn missing_history_after_valid_polls_expires_but_malformed_history_does_no
     let (_, tx) = fixture();
     let mock = Mock::default();
     mock.statuses(json!([null]));
-    mock.reply(RpcRequest::GetBlockHeight, json!(101));
+    mock.finalized_bank(100, 101);
     mock.statuses(json!([]));
     mock.statuses(json!([]));
     mock.statuses(json!([null]));
@@ -431,7 +507,7 @@ async fn caller_can_stop_on_a_rebroadcast_error() {
     let (_, tx) = fixture();
     let mock = Mock::default();
     mock.statuses(json!([null]));
-    mock.reply(RpcRequest::GetBlockHeight, json!(99));
+    mock.finalized_bank(100, 99);
     mock.reply(
         RpcRequest::SendTransaction,
         json!(Signature::default().to_string()),

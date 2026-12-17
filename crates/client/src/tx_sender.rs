@@ -1131,7 +1131,8 @@ mod tests {
                         last_valid_block_height: self.0.last_valid_block_height,
                     },
                 })),
-                RpcRequest::GetBlockHeight => {
+                RpcRequest::GetEpochInfo => {
+                    assert_eq!(params[0]["commitment"], "finalized");
                     self.0.height_requested.store(true, Ordering::Relaxed);
                     self.0
                         .get_block_height_calls
@@ -1139,10 +1140,14 @@ mod tests {
                     if let Some(msg) = self.0.block_height_errors.lock().unwrap().pop_front() {
                         return Err(RpcClientError::new_with_request(
                             RpcClientErrorKind::Custom(msg),
-                            RpcRequest::GetBlockHeight,
+                            RpcRequest::GetEpochInfo,
                         ));
                     }
-                    Ok(json!(self.0.block_height.load(Ordering::Relaxed) as u64))
+                    Ok(json!({
+                        "epoch": 0, "slotIndex": context.slot, "slotsInEpoch": 432000,
+                        "absoluteSlot": context.slot,
+                        "blockHeight": self.0.block_height.load(Ordering::Relaxed),
+                    }))
                 }
                 RpcRequest::IsBlockhashValid => {
                     self.0
@@ -1463,7 +1468,7 @@ mod tests {
         );
         assert!(
             state.get_block_height_calls.load(Ordering::Relaxed) >= 2,
-            "TxSender must check get_block_height_with_commitment while pending"
+            "TxSender must check the finalized block height while pending"
         );
         assert_eq!(
             state.get_multiple_accounts_calls.load(Ordering::Relaxed),
