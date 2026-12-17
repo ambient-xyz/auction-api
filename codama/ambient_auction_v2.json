@@ -1410,6 +1410,398 @@
             "size": 1568
           }
         ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "replayAnchorV1",
+        "size": 480,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "minerNode",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "engine",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "firstSpanId",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "anchorCount",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "bump",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved0",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 7,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "recent",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "name": "replayAnchorEntryV1"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 8
+                }
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "replayAnchorV1"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 11
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 2,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 3,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 4,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 5,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 6,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 7,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 480
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
+        "name": "replayClassRemovalV1",
+        "size": 16,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "removalSeq",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "replayClassRemovalV1"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 14
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 2,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 3,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 4,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 5,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 6,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 7,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 16
+          }
+        ]
       }
     ],
     "instructions": [
@@ -1474,7 +1866,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -1628,7 +2020,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -1740,7 +2132,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -1851,6 +2243,116 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 817
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "postBundleResultV3",
+        "docs": [
+          "Small jobs use the PostBundleResultV3Args layout under the same instruction number. For authorized replacement evidence, append the page and then the read-only dispute account."
+        ],
+        "optionalAccountStrategy": "omitted",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "authority",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "identityValueNode"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerifierPage",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerificationDispute",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 14
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "post",
+            "type": {
+              "kind": "definedTypeLinkNode",
+              "name": "postBundleResultV2Args"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "inputTokens",
+            "type": {
+              "kind": "arrayTypeNode",
+              "item": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              },
+              "count": {
+                "kind": "fixedCountNode",
+                "value": 6
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 865
           }
         ]
       },
@@ -1879,14 +2381,14 @@
           {
             "kind": "instructionAccountNode",
             "name": "winnerNode",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false
           },
           {
             "kind": "instructionAccountNode",
             "name": "requesterRefundRecipient",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false
           },
@@ -1904,7 +2406,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2038,7 +2540,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2117,7 +2619,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2190,7 +2692,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2422,14 +2924,18 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 617
           }
         ]
       },
       {
         "kind": "instructionNode",
-        "name": "setConfigPolicyV2",
+        "name": "initConfigPolicySmallV3",
         "docs": [
-          "SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number."
+          "Only builds with dev-config-policy-init accept instruction 19. The alternate Small layout is InitConfigPolicySmallV3Args."
         ],
         "optionalAccountStrategy": "programId",
         "accounts": [
@@ -2456,6 +2962,180 @@
                 "name": "configPolicyV2"
               }
             }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "systemProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "11111111111111111111111111111111",
+              "identifier": "splSystem"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 19
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "configPolicyLamports",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "initialAdminAuthority",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "serviceAuthority",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "policyFlags",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "minimumBundleAuctionPairs",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "maxAuctionCreditsPerUpdate",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "v2VerifiersPerAuction",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "v2VerifierQuorum",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved0",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 6,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "tierConfigs",
+            "type": {
+              "kind": "arrayTypeNode",
+              "item": {
+                "kind": "definedTypeLinkNode",
+                "name": "requestTierConfigV2"
+              },
+              "count": {
+                "kind": "fixedCountNode",
+                "value": 5
+              }
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 585
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "setConfigPolicyV2",
+        "docs": [
+          "SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number."
+        ],
+        "optionalAccountStrategy": "omitted",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "authority",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "identityValueNode"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "mint",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
           }
         ],
         "arguments": [
@@ -2613,6 +3293,185 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 193
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "setConfigPolicySmallV3",
+        "docs": [
+          "SetConfigPolicySmallV3Args encodes the shorter Small policy payload under the same instruction number."
+        ],
+        "optionalAccountStrategy": "omitted",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "authority",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "identityValueNode"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "mint",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 20
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "patchKind",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "authorityKind",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "authorityIndex",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "v2VerifiersPerAuction",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "v2VerifierQuorum",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "smallCreditEnabled",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "reserved0",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 2,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "tier",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "policyFlags",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "maxAuctionCreditsPerUpdate",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u64",
+              "endian": "le"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "authority",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "tierConfig",
+            "type": {
+              "kind": "definedTypeLinkNode",
+              "name": "requestTierConfigV2"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 161
           }
         ]
       },
@@ -2792,7 +3651,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -2864,6 +3723,125 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 9
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "disputeBundleVerificationV2Round",
+        "docs": [
+          "Append the read-only verifier history account for a paid verdict dispute."
+        ],
+        "optionalAccountStrategy": "omitted",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "disputePayer",
+            "isWritable": true,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerificationDispute",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bondRefundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "configPolicy",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "pdaValueNode",
+              "pda": {
+                "kind": "pdaLinkNode",
+                "name": "configPolicyV2"
+              }
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "systemProgram",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "11111111111111111111111111111111",
+              "identifier": "splSystem"
+            }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "auctionVerifiers",
+            "isWritable": false,
+            "isSigner": false,
+            "isOptional": true
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 22
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "dispute",
+            "type": {
+              "kind": "definedTypeLinkNode",
+              "name": "disputeBundleVerificationV2Args"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "round",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u32",
+              "endian": "le"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 13
           }
         ]
       },
@@ -3095,7 +4073,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -3540,7 +4518,10 @@
       {
         "kind": "instructionNode",
         "name": "openPricedBundleEscrowV4",
-        "optionalAccountStrategy": "programId",
+        "docs": [
+          "Append the recorded refund recipient when it differs from the payer."
+        ],
+        "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
@@ -3595,7 +4576,7 @@
           {
             "kind": "instructionAccountNode",
             "name": "configPolicy",
-            "isWritable": true,
+            "isWritable": false,
             "isSigner": false,
             "isOptional": false,
             "defaultValue": {
@@ -3617,6 +4598,13 @@
               "publicKey": "11111111111111111111111111111111",
               "identifier": "splSystem"
             }
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "refundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true
           }
         ],
         "arguments": [
@@ -3875,6 +4863,84 @@
             "kind": "fieldDiscriminatorNode",
             "name": "discriminator",
             "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 297
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "postFluxBundlePricing",
+        "docs": [
+          "For pages with fixed Flux awards, use PostFluxBundlePricingArgs under the same instruction number."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "coordinator",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerifierPage",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 31
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "pricing",
+            "type": {
+              "kind": "definedTypeLinkNode",
+              "name": "postBundlePricingArgs"
+            }
+          },
+          {
+            "kind": "instructionArgumentNode",
+            "name": "flux",
+            "type": {
+              "kind": "definedTypeLinkNode",
+              "name": "fluxPagePricing"
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 329
           }
         ]
       },
@@ -4300,9 +5366,9 @@
         "kind": "instructionNode",
         "name": "claimFluxEarnings",
         "docs": [
-          "Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new."
+          "A signing payer credits the winning miner’s ordinary and exact Flux earnings and funds any new balance account. Omit the refund wallet for an independent credit."
         ],
-        "optionalAccountStrategy": "programId",
+        "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
@@ -4337,7 +5403,7 @@
             "name": "requesterRefundRecipient",
             "isWritable": true,
             "isSigner": false,
-            "isOptional": false
+            "isOptional": true
           },
           {
             "kind": "instructionAccountNode",
@@ -4433,6 +5499,111 @@
             "defaultValue": {
               "kind": "numberValueNode",
               "number": 42
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "claimBundleRefund",
+        "docs": [
+          "Collect the terminal escrow’s available refund. A later miner credit can free a rounding lamport for another claim."
+        ],
+        "optionalAccountStrategy": "programId",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleEscrow",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "requesterRefundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 43
+            }
+          }
+        ],
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "name": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "name": "claimDisputeBond",
+        "docs": [
+          "Use the recorded recipient to collect a refundable bond and rent, or rent after forfeiture. Omit the recipient to burn a forfeited bond and leave the rent for later."
+        ],
+        "optionalAccountStrategy": "omitted",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "name": "bundleVerificationDispute",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "bondRefundRecipient",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": true
+          },
+          {
+            "kind": "instructionAccountNode",
+            "name": "incinerator",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "defaultValue": {
+              "kind": "publicKeyValueNode",
+              "publicKey": "1nc1nerator11111111111111111111111111111111"
+            }
+          }
+        ],
+        "arguments": [
+          {
+            "kind": "instructionArgumentNode",
+            "name": "discriminator",
+            "defaultValueStrategy": "omitted",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u8",
+              "endian": "le"
+            },
+            "defaultValue": {
+              "kind": "numberValueNode",
+              "number": 44
             }
           }
         ],
@@ -4773,6 +5944,61 @@
       },
       {
         "kind": "definedTypeNode",
+        "name": "disputeBundleVerificationV2Args",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "kind",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 7,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "disputeBundleVerificationV2RoundArgs",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "dispute",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "disputeBundleVerificationV2Args"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "round",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
         "name": "bundleJobPricingV4",
         "type": {
           "kind": "structTypeNode",
@@ -5074,10 +6300,19 @@
               "name": "reserved",
               "type": {
                 "kind": "fixedSizeTypeNode",
-                "size": 6,
+                "size": 5,
                 "type": {
                   "kind": "bytesTypeNode"
                 }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "flags",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
               }
             }
           ]
@@ -5445,13 +6680,29 @@
             },
             {
               "kind": "structFieldTypeNode",
+              "name": "paidDisputeBondBps",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u16",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "ordinaryPayoutPending",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
               "name": "reserved1",
               "type": {
-                "kind": "fixedSizeTypeNode",
-                "size": 4,
-                "type": {
-                  "kind": "bytesTypeNode"
-                }
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
               }
             },
             {
@@ -5641,7 +6892,7 @@
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "reserved",
+              "name": "disputeRoundBytes",
               "type": {
                 "kind": "fixedSizeTypeNode",
                 "size": 6,
@@ -6101,10 +7352,66 @@
             },
             {
               "kind": "structFieldTypeNode",
+              "name": "bondDisposition",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "disputeRound",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
               "name": "reserved",
               "type": {
                 "kind": "fixedSizeTypeNode",
-                "size": 7,
+                "size": 2,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
+        "name": "replayAnchorEntryV1",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "spanId",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "slot",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "commitSha256",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
                 "type": {
                   "kind": "bytesTypeNode"
                 }
@@ -6872,6 +8179,105 @@
         "docs": [
           "InsufficientEligibleVerifiers: Insufficient eligible verifiers"
         ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "invalidReplayPolicy",
+        "code": 82,
+        "message": "Exact-replay policy is invalid",
+        "docs": [
+          "InvalidReplayPolicy: Exact-replay policy is invalid"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "invalidReplayAnchor",
+        "code": 83,
+        "message": "Replay anchor is invalid",
+        "docs": [
+          "InvalidReplayAnchor: Replay anchor is invalid"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "replayAnchorOutOfOrder",
+        "code": 84,
+        "message": "Replay anchor must follow the latest anchored span",
+        "docs": [
+          "ReplayAnchorOutOfOrder: Replay anchor must follow the latest anchored span"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionStatusTransition",
+        "code": 9000,
+        "message": "Account status does not match the expected status",
+        "docs": [
+          "PostconditionStatusTransition: Account status does not match the expected status"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionAccountShape",
+        "code": 9001,
+        "message": "Account owner, size, or data layout is invalid",
+        "docs": [
+          "PostconditionAccountShape: Account owner, size, or data layout is invalid"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionLamportDelta",
+        "code": 9002,
+        "message": "Lamport balance changed by an unexpected amount",
+        "docs": [
+          "PostconditionLamportDelta: Lamport balance changed by an unexpected amount"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionRentFloor",
+        "code": 9003,
+        "message": "Account balance is below the required minimum",
+        "docs": [
+          "PostconditionRentFloor: Account balance is below the required minimum"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionEscrowSolvency",
+        "code": 9004,
+        "message": "Escrow cannot cover rent and outstanding payouts",
+        "docs": [
+          "PostconditionEscrowSolvency: Escrow cannot cover rent and outstanding payouts"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionRecordedEffect",
+        "code": 9005,
+        "message": "Account data does not record the expected result",
+        "docs": [
+          "PostconditionRecordedEffect: Account data does not record the expected result"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionTokenDelta",
+        "code": 9006,
+        "message": "Token mint or account does not match the expected result",
+        "docs": [
+          "PostconditionTokenDelta: Token mint or account does not match the expected result"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "postconditionAccountLifecycle",
+        "code": 9007,
+        "message": "Instruction did not create or close the account as expected",
+        "docs": [
+          "PostconditionAccountLifecycle: Instruction did not create or close the account as expected"
+        ]
       }
     ],
     "constants": [
@@ -6975,6 +8381,32 @@
         "value": {
           "kind": "numberValueNode",
           "number": 24
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "replayAnchorV1AccountSize",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u64",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 480
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "replayClassRemovalV1AccountSize",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u64",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 16
         }
       },
       {
@@ -7111,6 +8543,30 @@
         "value": {
           "kind": "stringValueNode",
           "string": "miner_flux_balance"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "replayAnchorV1Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "replay_anchor_v1"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "replayClassRemovalV1Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "replay_class_removal_v1"
         }
       },
       {
@@ -7516,6 +8972,39 @@
       },
       {
         "kind": "pdaNode",
+        "name": "bundleVerificationDisputeRound",
+        "seeds": [
+          {
+            "kind": "constantPdaSeedNode",
+            "type": {
+              "kind": "stringTypeNode",
+              "encoding": "utf8"
+            },
+            "value": {
+              "kind": "stringValueNode",
+              "string": "bundle_verification_dispute_v2"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "bundleEscrow",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "round",
+            "type": {
+              "kind": "numberTypeNode",
+              "format": "u32",
+              "endian": "le"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "pdaNode",
         "name": "minerFluxBalance",
         "seeds": [
           {
@@ -7532,6 +9021,76 @@
           {
             "kind": "variablePdaSeedNode",
             "name": "miner",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "pdaNode",
+        "name": "replayAnchorV1",
+        "seeds": [
+          {
+            "kind": "constantPdaSeedNode",
+            "type": {
+              "kind": "stringTypeNode",
+              "encoding": "utf8"
+            },
+            "value": {
+              "kind": "stringValueNode",
+              "string": "replay_anchor_v1"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "minerNode",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "engine",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "kind": "pdaNode",
+        "name": "replayClassRemovalV1",
+        "seeds": [
+          {
+            "kind": "constantPdaSeedNode",
+            "type": {
+              "kind": "stringTypeNode",
+              "encoding": "utf8"
+            },
+            "value": {
+              "kind": "stringValueNode",
+              "string": "replay_class_removal_v1"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "classId",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "nodePubkey",
             "type": {
               "kind": "publicKeyTypeNode"
             }

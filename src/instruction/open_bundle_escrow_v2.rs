@@ -1,5 +1,5 @@
 use crate::error::AuctionError;
-use crate::{InstructionAccounts, PUBKEY_BYTES};
+use crate::{InstructionAccounts, RequestTier, PUBKEY_BYTES};
 use bytemuck::{Pod, Zeroable};
 
 #[derive(Clone, Debug)]
@@ -97,6 +97,13 @@ pub struct OpenBundleEscrowV2Args {
     pub escrow_lamports: u64,
 }
 
+impl OpenBundleEscrowV2Args {
+    pub fn request_tier(&self) -> Result<RequestTier, AuctionError> {
+        RequestTier::try_from(self.reward_tier)
+            .map_err(|_| AuctionError::InvalidOpenBundleEscrowV2Args)
+    }
+}
+
 #[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug, Pod)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[repr(C)]
@@ -112,6 +119,13 @@ pub struct OpenBundleEscrowV4Args {
     pub escrow_lamports: u64,
     pub expected_page_count: u8,
     pub _reserved1: [u8; 7],
+}
+
+impl OpenBundleEscrowV4Args {
+    pub fn request_tier(&self) -> Result<RequestTier, AuctionError> {
+        RequestTier::try_from(self.reward_tier)
+            .map_err(|_| AuctionError::InvalidOpenBundleEscrowV2Args)
+    }
 }
 
 #[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug, Pod)]
@@ -130,6 +144,13 @@ pub struct OpenPricedBundleEscrowV4Args {
     pub expected_page_count: u8,
     pub _reserved1: [u8; 7],
     pub pricing_commitment: [u8; 32],
+}
+
+impl OpenPricedBundleEscrowV4Args {
+    pub fn request_tier(&self) -> Result<RequestTier, AuctionError> {
+        RequestTier::try_from(self.reward_tier)
+            .map_err(|_| AuctionError::InvalidOpenBundleEscrowV2Args)
+    }
 }
 
 pub type OpenSmallBundleEscrowV4Accounts<'a, T> = OpenBundleEscrowV2Accounts<'a, T>;

@@ -8,31 +8,33 @@ Fixed accounts appear in transaction order. Parentheses show permissions and opt
 
 | Tag | Instruction | Accounts |
 | ---: | --- | --- |
-| 12 | `OpenBundleEscrowV2` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (writable), `systemProgram` (read-only) |
-| 13 | `CommitAuctionSettlementV2` | `coordinator` (writable, signer), `bundleEscrow` (writable), `configPolicy` (writable), `winnerVoteAccount` (writable), `auctionVerifiers` (read-only, optional), `slotHashes` (read-only, optional) |
-| 14 | `PostBundleResultV2` | `authority` (writable, signer), `bundleEscrow` (writable), `configPolicy` (writable), `bundleVerifierPage` (writable, optional), `bundleVerificationDispute` (read-only, optional) |
-| 15 | `FinalizeBundleVerificationV2` | `coordinator` (writable, signer), `bundleEscrow` (writable), `winnerNode` (writable), `requesterRefundRecipient` (writable), `instructionsSysvar` (read-only), `configPolicy` (writable) |
-| 16 | `ClaimWinnerLstakeV2` | `bundleEscrow` (writable), `winnerVoteAccount` (writable), `voteProgram` (read-only), `voteAuthority` (writable, signer), `configPolicy` (writable) |
-| 17 | `ClaimVerifierLstakeV2` | `bundleEscrow` (writable), `verifierVoteAccount` (writable), `voteProgram` (read-only), `voteAuthority` (writable, signer), `configPolicy` (writable) |
-| 18 | `ExpireBundleEscrowV2` | `bundleEscrow` (writable), `requesterRefundRecipient` (writable), `configPolicy` (writable) |
+| 12 | `OpenBundleEscrowV2` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `systemProgram` (read-only) |
+| 13 | `CommitAuctionSettlementV2` | `coordinator` (writable, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `winnerVoteAccount` (writable), `auctionVerifiers` (read-only, optional), `slotHashes` (read-only, optional) |
+| 14 | `PostBundleResultV2` | `authority` (writable, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `bundleVerifierPage` (writable, optional), `bundleVerificationDispute` (read-only, optional) |
+| 15 | `FinalizeBundleVerificationV2` | `coordinator` (writable, signer), `bundleEscrow` (writable), `winnerNode` (read-only), `requesterRefundRecipient` (read-only), `instructionsSysvar` (read-only), `configPolicy` (read-only) |
+| 16 | `ClaimWinnerLstakeV2` | `bundleEscrow` (writable), `winnerVoteAccount` (writable), `voteProgram` (read-only), `voteAuthority` (writable, signer), `configPolicy` (read-only) |
+| 17 | `ClaimVerifierLstakeV2` | `bundleEscrow` (writable), `verifierVoteAccount` (writable), `voteProgram` (read-only), `voteAuthority` (writable, signer), `configPolicy` (read-only) |
+| 18 | `ExpireBundleEscrowV2` | `bundleEscrow` (writable), `requesterRefundRecipient` (writable), `configPolicy` (read-only) |
 | 19 | `InitConfigPolicyV2` | `authority` (writable, signer), `configPolicy` (writable), `systemProgram` (read-only) |
-| 20 | `SetConfigPolicyV2` | `authority` (writable, signer), `configPolicy` (writable) |
+| 20 | `SetConfigPolicyV2` | `authority` (writable, signer), `configPolicy` (writable), `mint` (read-only, optional) |
 | 21 | `InitBundleVerifierPageV2` | `payer` (writable, signer), `bundleEscrow` (writable), `bundleVerifierPage` (writable), `systemProgram` (read-only) |
-| 22 | `DisputeBundleVerificationV2` | `disputePayer` (writable, signer), `bundleEscrow` (writable), `bundleVerificationDispute` (writable), `bondRefundRecipient` (writable), `configPolicy` (writable), `systemProgram` (read-only), `auctionVerifiers` (read-only, optional) |
+| 22 | `DisputeBundleVerificationV2` | `disputePayer` (writable, signer), `bundleEscrow` (writable), `bundleVerificationDispute` (writable), `bondRefundRecipient` (writable), `configPolicy` (read-only), `systemProgram` (read-only), `auctionVerifiers` (read-only, optional) |
 | 23 | `SelectBundleVerifiersV2` | `bundleEscrow` (writable), `auctionVerifiers` (read-only), `slotHashes` (read-only), `selectionAccount` (writable, optional), `bondRefundRecipient` (writable, optional) |
 | 25 | `SlashSmallCredits` | `slashAuthority` (read-only, signer), `configPolicy` (writable), `mint` (writable), `tokenAccount` (writable), `tokenProgram` (read-only) |
-| 26 | `OpenBundleEscrowV4` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (writable), `systemProgram` (read-only) |
+| 26 | `OpenBundleEscrowV4` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `systemProgram` (read-only) |
 | 27 | `CloseBundleVerifierPageV4` | `funder` (writable), `bundleEscrow` (writable), `bundleVerifierPage` (writable) |
 | 28 | `AuthorizeBundleDisputeEvidenceV4` | `submitter` (read-only, signer), `bundleEscrow` (read-only), `bundleVerificationDispute` (writable), `instructionsSysvar` (read-only) |
 | 29 | `ClaimSmallCreditsV4` | `bundleEscrow` (writable), `configPolicy` (read-only), `mint` (writable), `tokenAccount` (writable), `tokenProgram` (read-only) |
-| 30 | `OpenPricedBundleEscrowV4` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (writable), `systemProgram` (read-only) |
+| 30 | `OpenPricedBundleEscrowV4` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `systemProgram` (read-only), `refundRecipient` (writable, optional) |
 | 31 | `PostBundlePricing` | `coordinator` (read-only, signer), `bundleEscrow` (writable), `bundleVerifierPage` (writable) |
 | 32 | `SealBundlePricing` | `coordinator` (read-only, signer), `bundleEscrow` (writable) |
 | 33 | `CommitAuctionSettlementV3` | `coordinator` (read-only, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `winnerVoteAccount` (read-only) |
 | 34 | `OpenSmallBundleEscrowV4` | `payer` (writable, signer), `bundleEscrow` (writable), `configPolicy` (read-only), `systemProgram` (read-only) |
 | 35 | `CommitSmallAuctionSettlementV4` | `coordinator` (read-only, signer), `bundleEscrow` (writable), `configPolicy` (read-only) |
-| 41 | `ClaimFluxEarnings` | `payer` (writable, signer), `bundleEscrow` (writable), `minerBalance` (writable), `requesterRefundRecipient` (writable), `systemProgram` (read-only) |
+| 41 | `ClaimFluxEarnings` | `payer` (writable, signer), `bundleEscrow` (writable), `minerBalance` (writable), `requesterRefundRecipient` (writable, optional), `systemProgram` (read-only) |
 | 42 | `WithdrawFluxEarnings` | `miner` (writable, signer), `minerBalance` (writable) |
+| 43 | `ClaimBundleRefund` | `bundleEscrow` (writable), `requesterRefundRecipient` (writable) |
+| 44 | `ClaimDisputeBond` | `bundleVerificationDispute` (writable), `bondRefundRecipient` (writable, optional), `incinerator` (writable) |
 
 ## Alternate argument formats
 
@@ -40,6 +42,7 @@ These types use the same tag as the ordinary instruction.
 
 | Instruction | Argument type |
 | --- | --- |
+| `DisputeBundleVerificationV2` | `DisputeBundleVerificationV2RoundArgs` |
 | `InitConfigPolicyV2` | `InitConfigPolicySmallV3Args` |
 | `PostBundlePricing` | `PostFluxBundlePricingArgs` |
 | `PostBundleResultV2` | `PostBundleResultV3Args` |
@@ -60,10 +63,13 @@ These types use the same tag as the ordinary instruction.
 - `CloseBundleVerifierPageV4`. Use the canonical page when disputed is zero and the dispute page when it is one. The writable funder receives the page rent.
 - `AuthorizeBundleDisputeEvidenceV4`. The instructions sysvar supplies the verifier signatures over the replacement evidence.
 - `ClaimSmallCreditsV4`. The token account is the winning node’s Token-2022 associated token account for Small credits.
+- `OpenPricedBundleEscrowV4`. Append the recorded refund recipient when it differs from the payer.
 - `PostBundlePricing`. For pages with fixed Flux awards, use PostFluxBundlePricingArgs under the same instruction number.
 - `SealBundlePricing`. Append one to three read-only verifier pages in ascending page order. The count must equal the escrow’s expected page count.
-- `ClaimFluxEarnings`. Any signing payer can credit the winning miner’s balance. The payer funds the account rent if the balance is new.
+- `ClaimFluxEarnings`. A signing payer credits the winning miner’s ordinary and exact Flux earnings and funds any new balance account. Omit the refund wallet for an independent credit.
 - `WithdrawFluxEarnings`. The miner signs to withdraw whole lamports from its balance. Any fraction stays in the balance.
+- `ClaimBundleRefund`. Collect the terminal escrow’s available refund. A later miner credit can free a rounding lamport for another claim.
+- `ClaimDisputeBond`. Use the recorded recipient to collect a refundable bond and rent, or rent after forfeiture. Omit the recipient to burn a forfeited bond and leave the rent for later.
 
 ## Account layouts
 
@@ -83,6 +89,8 @@ These types use the same tag as the ordinary instruction.
 | `bundleVerificationDisputeV4` | 328 | `10, 4` |
 | `minerFluxBalance` | 24 | `13, 1, 0, 0, 0, 0, 0, 0` |
 | `configPolicyV2` | 1568 | None |
+| `replayAnchorV1` | 480 | `11, 1, 0, 0, 0, 0, 0, 0` |
+| `replayClassRemovalV1` | 16 | `14, 1, 0, 0, 0, 0, 0, 0` |
 
 ## Program-derived addresses
 
@@ -93,4 +101,7 @@ These types use the same tag as the ordinary instruction.
 | `bundleVerifierPageV2` | `"bundle_verifier_page_v2"` (utf8), `bundleEscrow` (public key), `pageIndex` (`u16`, le) |
 | `bundleDisputeVerifierPageV2` | `"bundle_dispute_verifier_page_v2"` (utf8), `bundleEscrow` (public key), `pageIndex` (`u16`, le) |
 | `bundleVerificationDisputeV2` | `"bundle_verification_dispute_v2"` (utf8), `bundleEscrow` (public key) |
+| `bundleVerificationDisputeRound` | `"bundle_verification_dispute_v2"` (utf8), `bundleEscrow` (public key), `round` (`u32`, le) |
 | `minerFluxBalance` | `"miner_flux_balance"` (utf8), `miner` (public key) |
+| `replayAnchorV1` | `"replay_anchor_v1"` (utf8), `minerNode` (public key), `engine` (32 bytes) |
+| `replayClassRemovalV1` | `"replay_class_removal_v1"` (utf8), `classId` (32 bytes), `nodePubkey` (public key) |

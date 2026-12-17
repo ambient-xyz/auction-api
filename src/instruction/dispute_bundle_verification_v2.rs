@@ -55,3 +55,23 @@ pub struct DisputeBundleVerificationV2Args {
     pub kind: BundleVerificationDisputeV2Kind,
     pub _reserved: [u8; 7],
 }
+
+/// An opener can pick an unused round when an earlier dispute still holds its bond.
+#[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug, Pod)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[repr(C)]
+pub struct DisputeBundleVerificationV2RoundArgs {
+    pub dispute: DisputeBundleVerificationV2Args,
+    pub round: u32,
+}
+
+impl DisputeBundleVerificationV2Args {
+    pub fn decode_with_round(data: &[u8]) -> Result<(Self, Option<u32>), bytemuck::PodCastError> {
+        if data.len() == std::mem::size_of::<DisputeBundleVerificationV2RoundArgs>() {
+            let args = DisputeBundleVerificationV2RoundArgs::try_from(data)?;
+            Ok((args.dispute, Some(args.round)))
+        } else {
+            Ok((Self::try_from(data)?, None))
+        }
+    }
+}

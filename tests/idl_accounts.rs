@@ -4,7 +4,7 @@ use ambient_auction_api::{
     AccountLayoutVersion::{V1, V2, V3, V4},
     ConfigPolicyV2, MinerFluxBalance, RawBundleEscrowV2Data as Escrow,
     RawBundleVerificationDisputeV2Data as Dispute, RawBundleVerifierPageV2Data as Page,
-    LAMPORTS_PER_AMB, MICRO_LAMPORTS_PER_LAMPORT,
+    ReplayAnchorV1, ReplayClassRemovalV1, LAMPORTS_PER_AMB, MICRO_LAMPORTS_PER_LAMPORT,
 };
 use serde_json::Value;
 
@@ -219,8 +219,41 @@ fn miner_flux_balance_matches_the_production_reader() {
         bytes,
         &read.micro_lamports,
     );
-    balance.header.reserved[5] = 1;
+    balance.header.flags = 1;
     let bytes = bytemuck::bytes_of(&balance);
     assert!(MinerFluxBalance::from_bytes(bytes).is_none());
     assert!(matching_accounts(&codama, bytes).is_empty());
+}
+
+#[test]
+fn replay_anchor_layout_matches_the_service() {
+    let (shank, codama) = idls();
+    let mut bytes = [0u8; 480];
+    bytes[..2].copy_from_slice(&[11, 1]);
+    assert_layout(&shank, &codama, "ReplayAnchorV1", &bytes);
+    assert_eq!(field_offset(&shank, "ReplayAnchorV1", "minerNode"), 8);
+    assert_eq!(field_offset(&shank, "ReplayAnchorV1", "engine"), 40);
+    assert_eq!(field_offset(&shank, "ReplayAnchorV1", "anchorCount"), 80);
+    assert_eq!(field_offset(&shank, "ReplayAnchorV1", "recent"), 96);
+    assert_eq!(definition_size(&shank, "ReplayAnchorEntryV1"), 48);
+    assert_eq!(bytes.len(), ReplayAnchorV1::LEN);
+}
+
+#[test]
+fn replay_class_removal_layout_keeps_the_full_header_and_little_endian_count() {
+    let (shank, codama) = idls();
+    let bytes = [14, 1, 0, 0, 0, 0, 0, 0, 8, 7, 6, 5, 4, 3, 2, 1];
+    assert_layout(&shank, &codama, "ReplayClassRemovalV1", &bytes);
+    assert_eq!(
+        field_offset(&shank, "ReplayClassRemovalV1", "removalSeq"),
+        8
+    );
+    let account = ReplayClassRemovalV1::from_bytes(&bytes).unwrap();
+    assert_eq!(account.removal_seq().get(), 0x0102_0304_0506_0708);
+    assert_eq!(account.to_bytes(), bytes);
+    for offset in 0..8 {
+        let mut invalid = bytes;
+        invalid[offset] ^= 1;
+        assert!(matching_accounts(&codama, &invalid).is_empty());
+    }
 }

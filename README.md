@@ -1,14 +1,49 @@
-# Ambient Auction
+# Ambient Auction SDK
 
-This repo contains the datastructures that make up the Ambient auction program.
-It is the shared wire-format crate used by the on-chain program, clients, and
-services. Changes to instruction discriminators, instruction payloads, account
-ordering, or account layouts are therefore protocol changes.
+Open all auction SDK pull requests in [ambient-xyz/auction-api](https://github.com/ambient-xyz/auction-api).
+Include related API, interface, client, and test changes in one pull request.
+The [contribution guide](CONTRIBUTING.md) shows where each change belongs and how to test it.
+
+The auction program, clients, and services share the data formats in the root crate.
+Changes to instruction numbers, payloads, account order, or account layouts change the protocol.
+
+## Sending Solana transactions
+
+Use `ambient-auction-transaction` directly or through `ambient_auction_client::transaction`.
+The client enables the `transaction` feature by default. Consumers that only build
+instructions can set `default-features = false` to omit both transaction senders.
+The crate accepts Solana SDK 2.x instructions and signers for any program.
+It uses Solana's v1 compiler and `wincode` to encode the transaction.
+The validator and RPC provider must support v1 and transaction history.
+
+1. Get a recent blockhash and its last valid block height from the same RPC response.
+2. Call `prepare` with the payer, instructions, blockhash, and `Budget`.
+   Set nonzero limits for compute units and loaded account bytes.
+   Set the total priority fee in lamports. Use zero for no priority fee.
+   The v1 message carries these settings directly and includes every address.
+   Preparation rejects compute budget instructions and packets over 4,096 bytes, including signatures.
+3. To inspect the expected result, call `simulate` on the unsigned message.
+   Call `PreparedTransaction::sign` on that same message after the result passes your checks.
+4. For a payment, store the signed bytes, signature, and last valid height before broadcast.
+   Call `send_and_confirm`, or call `broadcast` and `confirm` separately.
+   After an interruption, use `SignedTransaction::from_wire` to verify and recover the exact bytes.
+   Check the original signature before replacing a payment. A timeout leaves the outcome unknown.
+
+`SignedTransaction::from_wire` accepts legacy, v0, and v1 receipts.
+The existing `TxSender` builds v0 transactions with optional address lookup tables.
+It shares the confirmation loop with the v1 sender.
+Both senders use the requested commitment to report a transaction result.
+They use `getEpochInfo` at finalized commitment to check when a blockhash expires.
+After the last valid height, the sender checks transaction history for the original signature.
+If a response is older than the latest observed slot, the sender keeps polling.
 
 ## Versioned bundle pricing
 
 `AccountLayoutVersion::V4` combines lifecycle, Small credit, and pricing metadata.
 Lifecycle metadata records page allocation, deadlines, and credit amounts.
+Use `pre_replay_dispute_round()` for the original program and `replay_dispute_round()`
+for programs with replay enabled. The two layouts share the same V4 header.
+The account decoder shows both readings because round 1 can also be a replay flag.
 New V4 escrows use 672 bytes, and new V4 verifier pages use 1,232 bytes.
 The readers also accept the original 656-byte escrows and 1,200-byte verifier pages.
 Both readers reject headers 5 and 6 and retired lengths of 616 and 904 bytes.
@@ -38,11 +73,25 @@ Other signature domains stay unchanged. New evidence hashes include account head
 Their byte offsets remain 1320, 1352, 1384, and 1416.
 The `_reserved_small_credit_enabled` and `_reserved_small_credit_slash_sequence`
 fields preserve padding in the former 32-byte slots.
-Three unused `reserved_words` remain at offset 1448.
+Older programs reserve three words at offset 1448.
+Programs with replay support store the 96 bytes of `ReplayPolicyV1` there.
+Use `replay_policy()` only for those programs. See [replay account layouts](idl/V2_INTERFACE.md#replay-anchors).
 The layout byte remains at 1544, and the account remains 1,568 bytes.
 Existing policy bytes and helper signatures stay unchanged.
 New default policies change only the layout byte from 5 to 4.
 Consumers must adopt these V4 source names before deployment.
+
+## Sending miner reward claims
+
+Use `TxSender::compile_v0_transaction` with a single winner or verifier claim.
+Set the auction program ID on the sender and let it add the compute budget.
+Pass the signed transaction, blockhash and last valid block height to
+`TxSender::send_and_confirm_compiled_claim`.
+
+When a node returns only text, the sender reads the error from the last
+program failure line. That line must name the configured auction program.
+`TxSendError::is_terminal_claim_error()` tells the caller to stop retrying.
+It covers both an earlier claim and a passed deadline, so it cannot prove payment.
 
 ## Building
 
