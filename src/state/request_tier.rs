@@ -1,19 +1,32 @@
-use bytemuck::{Pod, Zeroable};
+use crate::error::AuctionError;
+use bytemuck::{checked::try_pod_read_unaligned, CheckedBitPattern, NoUninit};
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive, IntoPrimitive, Zeroable, Hash)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    TryFromPrimitive,
+    IntoPrimitive,
+    CheckedBitPattern,
+    NoUninit,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
 #[repr(u64)]
 pub enum RequestTier {
+    #[default]
     Eco = 0,
     Small = 3,
     Standard = 1,
     Pro = 2,
     Large = 4,
 }
-unsafe impl Pod for RequestTier {}
 
 impl RequestTier {
     pub const ALL: [RequestTier; 5] = [
@@ -23,6 +36,12 @@ impl RequestTier {
         RequestTier::Pro,
         RequestTier::Large,
     ];
+
+    /// Decodes an 8-byte little-endian `RequestTier` discriminant without undefined behavior.
+    pub fn try_from_bytes(bytes: &[u8]) -> Result<Self, AuctionError> {
+        try_pod_read_unaligned::<Self>(bytes)
+            .map_err(|_| AuctionError::InvalidOpenBundleEscrowV2Args)
+    }
 
     pub fn get_verifiers_per_auction(&self) -> u64 {
         match self {
@@ -85,7 +104,7 @@ impl RequestTier {
             RequestTier::Large => 202_752,
         }
     }
-    /// TODO: this should be enforced
+
     pub fn get_job_submission_duration_slots(&self) -> u64 {
         match self {
             RequestTier::Eco => 155,
@@ -95,6 +114,7 @@ impl RequestTier {
             RequestTier::Large => 125,
         }
     }
+
     pub fn get_bid_commitment_amount_multiplier(&self) -> u64 {
         match self {
             RequestTier::Eco => 1,
@@ -104,6 +124,7 @@ impl RequestTier {
             RequestTier::Large => 3,
         }
     }
+
     pub fn get_auction_credits_multiplier(&self) -> u64 {
         match self {
             RequestTier::Eco => 1,

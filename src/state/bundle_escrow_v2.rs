@@ -3,10 +3,12 @@ use super::{
     ParsedAccountLayout, Pubkey, RequestTier, CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES,
     MICRO_LAMPORTS_PER_LAMPORT,
 };
+use crate::error::AuctionError;
 use crate::MAX_VERIFIERS_PER_AUCTION;
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use solana_zero_copy::unaligned::U16;
 use std::ops::{Deref, DerefMut};
 
 #[derive(Pod, Clone, Copy, Zeroable, Debug, PartialEq)]
@@ -41,7 +43,9 @@ pub struct RawBundleEscrowV2Data {
     pub verifier_reward_claimed_bitmap: u8,
     pub quorum_verifier_bitmap: u8,
     pub verifier_page_count: u8,
-    pub _reserved1: [u8; 4],
+    pub paid_dispute_bond_bps: U16,
+    pub ordinary_payout_pending: u8,
+    pub _reserved1: u8,
     pub verifier_reward_remaining: [u64; MAX_VERIFIERS_PER_AUCTION],
 }
 
@@ -115,9 +119,42 @@ pub struct BundleEscrowLifecycleV4Data {
     pub expected_page_count: u8,
     /// Bits 0..3 track canonical pages; bits 3..6 track dispute staging pages.
     pub allocated_page_bitmap: u8,
-    pub _reserved: [u8; 6],
+    /// The program revision determines which four bytes hold the dispute round.
+    pub dispute_round_bytes: [u8; 6],
     pub small_credit_mint: Pubkey,
     pub small_credit_amount: u64,
+}
+
+impl BundleEscrowLifecycleV4Data {
+    /// Reads the round on replay-enabled programs. Round zero uses the original dispute address.
+    pub fn replay_dispute_round(&self) -> u32 {
+        let [_, _, round @ ..] = self.dispute_round_bytes;
+        u32::from_le_bytes(round)
+    }
+
+    pub fn set_replay_dispute_round(&mut self, round: u32) {
+        self.dispute_round_bytes[2..].copy_from_slice(&round.to_le_bytes());
+    }
+
+    pub fn advance_replay_dispute_round(&mut self) {
+        self.set_replay_dispute_round(self.replay_dispute_round().wrapping_add(1));
+    }
+
+    /// Reads the round on programs that predate replay support.
+    pub fn pre_replay_dispute_round(&self) -> u32 {
+        let [round @ .., _, _] = self.dispute_round_bytes;
+        u32::from_le_bytes(round)
+    }
+
+    /// Writes the round on programs that predate replay support.
+    pub fn set_pre_replay_dispute_round(&mut self, round: u32) {
+        self.dispute_round_bytes[..4].copy_from_slice(&round.to_le_bytes());
+    }
+
+    /// Advances the round on programs that predate replay support.
+    pub fn advance_pre_replay_dispute_round(&mut self) {
+        self.set_pre_replay_dispute_round(self.pre_replay_dispute_round().wrapping_add(1));
+    }
 }
 
 /// Pricing metadata in the combined V4 layout.
@@ -137,6 +174,7 @@ pub struct BundleEscrowPricingV4Data {
 #[derive(Debug)]
 pub struct BundleEscrowV2Ref<'a> {
     header: &'a AccountHeaderV1,
+    layout: ParsedAccountLayout,
     raw: &'a RawBundleEscrowV2Data,
     tail: &'a [u8],
 }
@@ -144,6 +182,7 @@ pub struct BundleEscrowV2Ref<'a> {
 #[derive(Debug)]
 pub struct BundleEscrowV2Mut<'a> {
     header: &'a mut AccountHeaderV1,
+    layout: ParsedAccountLayout,
     raw: &'a mut RawBundleEscrowV2Data,
     tail: &'a mut [u8],
 }
@@ -188,11 +227,15 @@ impl<'a> BundleEscrowV2Ref<'a> {
     }
 
     pub fn layout(&self) -> ParsedAccountLayout {
-        self.header.layout().unwrap()
+        self.layout
     }
 
     pub fn as_raw(&self) -> &RawBundleEscrowV2Data {
         self.raw
+    }
+
+    pub fn request_tier(&self) -> Result<RequestTier, AuctionError> {
+        self.raw.request_tier()
     }
 
     pub fn into_raw(self) -> &'a RawBundleEscrowV2Data {
@@ -300,11 +343,19 @@ impl<'a> BundleEscrowV2Mut<'a> {
     }
 
     pub fn layout(&self) -> ParsedAccountLayout {
-        self.header.layout().unwrap()
+        self.layout
     }
 
     pub fn as_raw(&self) -> &RawBundleEscrowV2Data {
         self.raw
+    }
+
+    pub fn header_mut(&mut self) -> &mut AccountHeaderV1 {
+        self.header
+    }
+
+    pub fn request_tier(&self) -> Result<RequestTier, AuctionError> {
+        self.raw.request_tier()
     }
 
     pub fn as_raw_mut(&mut self) -> &mut RawBundleEscrowV2Data {
@@ -416,13 +467,27 @@ impl DerefMut for BundleEscrowV2Mut<'_> {
 }
 
 impl RawBundleEscrowV2Data {
+    pub fn request_tier(&self) -> Result<RequestTier, AuctionError> {
+        RequestTier::try_from(self.reward_tier)
+            .map_err(|_| AuctionError::InvalidBundleEscrowV2State)
+    }
+
+    /// Older settlements paid ordinary earnings directly and left this byte zero.
+    pub fn ordinary_payout_pending(&self) -> bool {
+        self.ordinary_payout_pending != 0
+    }
+
+    pub fn set_ordinary_payout_pending(&mut self, pending: bool) {
+        self.ordinary_payout_pending = u8::from(pending);
+    }
+
     /// Escrows opened before the rate was introduced have a zero rate.
     pub fn paid_dispute_bond_bps(&self) -> u16 {
-        u16::from_le_bytes([self._reserved1[0], self._reserved1[1]])
+        u16::from(self.paid_dispute_bond_bps)
     }
 
     pub fn set_paid_dispute_bond_bps(&mut self, bps: u16) {
-        self._reserved1[..2].copy_from_slice(&bps.to_le_bytes());
+        self.paid_dispute_bond_bps = bps.into();
     }
 
     /// Calculates the bond from the whole lamports in the raw account prefix.
@@ -496,7 +561,12 @@ impl RawBundleEscrowV2Data {
 
         let (raw_bytes, tail) = raw_bytes.split_at(Self::PAYLOAD_LEN);
         let raw = bytemuck::try_from_bytes::<RawBundleEscrowV2Data>(raw_bytes).ok()?;
-        Some(BundleEscrowV2Ref { header, raw, tail })
+        Some(BundleEscrowV2Ref {
+            header,
+            layout,
+            raw,
+            tail,
+        })
     }
 
     pub fn from_bytes_mut(bytes: &mut [u8]) -> Option<BundleEscrowV2Mut<'_>> {
@@ -517,7 +587,12 @@ impl RawBundleEscrowV2Data {
 
         let (raw_bytes, tail) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         let raw = bytemuck::try_from_bytes_mut::<RawBundleEscrowV2Data>(raw_bytes).ok()?;
-        Some(BundleEscrowV2Mut { header, raw, tail })
+        Some(BundleEscrowV2Mut {
+            header,
+            layout,
+            raw,
+            tail,
+        })
     }
 
     pub fn read(bytes: &[u8]) -> Option<Self> {
@@ -542,11 +617,10 @@ impl RawBundleEscrowV2Data {
         }
 
         let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
-        header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1 {
-            discriminator: AccountDiscriminator::BundleEscrowV2 as u8,
-            version: version as u8,
-            reserved: [0; 6],
-        }));
+        header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1::with_version(
+            AccountDiscriminator::BundleEscrowV2,
+            version,
+        )));
         let (raw_bytes, reserved_bytes) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         raw_bytes.copy_from_slice(bytemuck::bytes_of(self));
         reserved_bytes.fill(0);
@@ -629,6 +703,7 @@ impl RawBundleEscrowV2Data {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn finalize(
         &mut self,
         final_status: BundleEscrowV2Status,
@@ -751,7 +826,9 @@ impl Default for RawBundleEscrowV2Data {
             verifier_reward_claimed_bitmap: 0,
             quorum_verifier_bitmap: 0,
             verifier_page_count: 0,
-            _reserved1: [0; 4],
+            paid_dispute_bond_bps: U16::default(),
+            ordinary_payout_pending: 0,
+            _reserved1: 0,
             verifier_reward_remaining: [0; MAX_VERIFIERS_PER_AUCTION],
         }
     }

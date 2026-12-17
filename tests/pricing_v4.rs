@@ -1,10 +1,9 @@
 use ambient_auction_api::{
-    bundle_account_len, AccountLayoutVersion, AuctionInstruction, BundleJobPricingV4,
-    BundlePricingCommitmentV4Message, CommitAuctionSettlementV2Args,
-    CommitAuctionSettlementV3Accounts, CommitAuctionSettlementV3Args, InstructionAccounts,
-    InstructionBytes, OpenBundleEscrowV4Args, OpenPricedBundleEscrowV4Args,
-    PostBundlePricingAccounts, PostBundlePricingArgs, SealBundlePricingAccounts,
-    SealBundlePricingArgs, BUNDLE_PRICING_V4_DOMAIN, MAX_BUNDLE_JOBS,
+    AuctionInstruction, BundleJobPricingV4, BundlePricingCommitmentV4Message,
+    CommitAuctionSettlementV2Args, CommitAuctionSettlementV3Accounts,
+    CommitAuctionSettlementV3Args, InstructionAccounts, InstructionBytes, OpenBundleEscrowV4Args,
+    OpenPricedBundleEscrowV4Args, PostBundlePricingAccounts, PostBundlePricingArgs,
+    SealBundlePricingAccounts, SealBundlePricingArgs, BUNDLE_PRICING_V4_DOMAIN, MAX_BUNDLE_JOBS,
     MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES,
 };
 use bytemuck::Zeroable;
@@ -168,6 +167,9 @@ fn v4_instruction_discriminators_sizes_and_round_trips_are_stable() {
         SealBundlePricingArgs::try_from(&seal_bytes[1..]).unwrap(),
         seal
     );
+    assert!(seal.validate());
+    let nonzero_seal = SealBundlePricingArgs::try_from(&[0, 0, 0, 0, 0, 0, 0, 1][..]).unwrap();
+    assert!(!nonzero_seal.validate());
 
     let commit = CommitAuctionSettlementV3Args {
         auction_hash: [6; 32],
@@ -191,9 +193,6 @@ fn v4_instruction_discriminators_sizes_and_round_trips_are_stable() {
         commit
     );
     assert!(CommitAuctionSettlementV2Args::try_from(&commit_bytes[1..]).is_err());
-
-    // Combined V4 applies to escrow/pages, not to the legacy Bundle account.
-    assert_eq!(bundle_account_len(AccountLayoutVersion::V4), 0);
 }
 
 #[test]

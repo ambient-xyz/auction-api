@@ -50,6 +50,31 @@ fn new_error_codes_decode_strictly() {
 }
 
 #[test]
+fn postcondition_errors_decode_by_their_public_codes() {
+    let expected = [
+        (9000, "PostconditionStatusTransition"),
+        (9001, "PostconditionAccountShape"),
+        (9002, "PostconditionLamportDelta"),
+        (9003, "PostconditionRentFloor"),
+        (9004, "PostconditionEscrowSolvency"),
+        (9005, "PostconditionRecordedEffect"),
+        (9006, "PostconditionTokenDelta"),
+        (9007, "PostconditionAccountLifecycle"),
+    ];
+    for (code, name) in expected {
+        assert_eq!(
+            AuctionError::try_from_code(code).map(|error| (error.code(), error.name())),
+            Ok((code, name))
+        );
+    }
+    assert_eq!(
+        AuctionError::describe_code(9006),
+        Some("Token mint or account does not match the expected result")
+    );
+    assert_eq!(AuctionError::try_from_code(9008), Err(9008));
+}
+
+#[test]
 fn unknown_error_codes_are_rejected_instead_of_defaulting_to_unknown() {
     assert_eq!(AuctionError::try_from_code(999), Err(999));
     assert_eq!(AuctionError::describe_code(999), None);
