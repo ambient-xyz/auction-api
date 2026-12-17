@@ -69,7 +69,9 @@ Other signature domains stay unchanged. New evidence hashes include account head
 Their byte offsets remain 1320, 1352, 1384, and 1416.
 The `_reserved_small_credit_enabled` and `_reserved_small_credit_slash_sequence`
 fields preserve padding in the former 32-byte slots.
-Three unused `reserved_words` remain at offset 1448.
+Older programs reserve three words at offset 1448.
+Programs with replay support store the 96 bytes of `ReplayPolicyV1` there.
+Use `replay_policy()` only for those programs. See [replay account layouts](idl/V2_INTERFACE.md#replay-anchors).
 The layout byte remains at 1544, and the account remains 1,568 bytes.
 Existing policy bytes and helper signatures stay unchanged.
 New default policies change only the layout byte from 5 to 4.

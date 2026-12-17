@@ -92,6 +92,7 @@ const constants = [
   ['BUNDLE_VERIFICATION_DISPUTE_V2_ACCOUNT_SIZE', 'u64', accountLayouts.bundleVerificationDisputeV2.size],
   ['CONFIG_POLICY_V2_ACCOUNT_SIZE', 'u64', accountLayouts.configPolicyV2.size],
   ['MINER_FLUX_BALANCE_ACCOUNT_SIZE', 'u64', accountLayouts.minerFluxBalance.size],
+  ['REPLAY_ANCHOR_V1_ACCOUNT_SIZE', 'u64', accountLayouts.replayAnchorV1.size],
   ['REPLAY_CLASS_REMOVAL_V1_ACCOUNT_SIZE', 'u64', accountLayouts.replayClassRemovalV1.size],
   ['ACCOUNT_LAYOUT_VERSION_V1', 'u8', 1],
   ['ACCOUNT_LAYOUT_VERSION_V2', 'u8', 2],
@@ -170,6 +171,14 @@ const pdas = [
   pdaNode({
     name: 'minerFluxBalance',
     seeds: [literal(seeds.MINER_FLUX_BALANCE_SEED), variablePdaSeedNode('miner', publicKeyTypeNode())],
+  }),
+  pdaNode({
+    name: 'replayAnchorV1',
+    seeds: [
+      literal(seeds.REPLAY_ANCHOR_V1_SEED),
+      variablePdaSeedNode('minerNode', publicKeyTypeNode()),
+      variablePdaSeedNode('engine', fixedSizeTypeNode(bytesTypeNode(), 32)),
+    ],
   }),
   pdaNode({
     name: 'replayClassRemovalV1',

@@ -46,6 +46,19 @@ Derive the miner balance address with the target program ID and miner public key
 The miner signs to withdraw whole lamports. The program leaves the fractional earnings in that account.
 [Balance layout](../src/state/flux_earnings.rs)
 
+### Replay anchors
+
+A replay anchor records the last eight commitments from one miner for one engine.
+Use `find_replay_anchor_v1` with the auction program ID, miner node key and SHA-256 hash of the engine ID.
+The address seeds are `replay_anchor_v1`, the node key and the engine hash, in that order.
+Check the address, program owner and non-executable flag. Require 480 bytes and the header `0b 01 00 00 00 00 00 00`.
+Match the stored node and engine to the requested pair. The [Rust reader](../src/state/replay_anchor_v1.rs) checks the length and header.
+The SDK reads this account without adding an instruction to write anchors.
+
+On programs with replay support, escrow byte 570 is the replay flag and bytes 572 through 575 hold the dispute round.
+Use `replay_lane_enabled()` only on these programs. On older programs a round of one also sets byte 570 to one.
+The [replay policy](../src/state/replay_policy_v1.rs) uses bytes 1448 through 1543 of the configuration account.
+
 ### Replay class removals
 
 This layout is proposed for ENG-914. It does not add a program instruction.

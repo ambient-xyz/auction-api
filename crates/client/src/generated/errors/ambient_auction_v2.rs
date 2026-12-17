@@ -256,6 +256,15 @@ pub enum AmbientAuctionV2Error {
     /// 81 - Insufficient eligible verifiers
     #[error("Insufficient eligible verifiers")]
     InsufficientEligibleVerifiers = 0x51,
+    /// 82 - Exact-replay policy is invalid
+    #[error("Exact-replay policy is invalid")]
+    InvalidReplayPolicy = 0x52,
+    /// 83 - Replay anchor is invalid
+    #[error("Replay anchor is invalid")]
+    InvalidReplayAnchor = 0x53,
+    /// 84 - Replay anchor must follow the latest anchored span
+    #[error("Replay anchor must follow the latest anchored span")]
+    ReplayAnchorOutOfOrder = 0x54,
     /// 9000 - Account status does not match the expected status
     #[error("Account status does not match the expected status")]
     PostconditionStatusTransition = 0x2328,

@@ -89,6 +89,7 @@ These types use the same tag as the ordinary instruction.
 | `bundleVerificationDisputeV4` | 328 | `10, 4` |
 | `minerFluxBalance` | 24 | `13, 1, 0, 0, 0, 0, 0, 0` |
 | `configPolicyV2` | 1568 | None |
+| `replayAnchorV1` | 480 | `11, 1, 0, 0, 0, 0, 0, 0` |
 | `replayClassRemovalV1` | 16 | `14, 1, 0, 0, 0, 0, 0, 0` |
 
 ## Program-derived addresses
@@ -102,4 +103,5 @@ These types use the same tag as the ordinary instruction.
 | `bundleVerificationDisputeV2` | `"bundle_verification_dispute_v2"` (utf8), `bundleEscrow` (public key) |
 | `bundleVerificationDisputeRound` | `"bundle_verification_dispute_v2"` (utf8), `bundleEscrow` (public key), `round` (`u32`, le) |
 | `minerFluxBalance` | `"miner_flux_balance"` (utf8), `miner` (public key) |
+| `replayAnchorV1` | `"replay_anchor_v1"` (utf8), `minerNode` (public key), `engine` (32 bytes) |
 | `replayClassRemovalV1` | `"replay_class_removal_v1"` (utf8), `classId` (32 bytes), `nodePubkey` (public key) |

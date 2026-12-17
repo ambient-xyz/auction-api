@@ -1975,3 +1975,14 @@ fn dispute_evidence_and_ed25519_helpers_return_typed_errors() {
         }
     );
 }
+
+#[test]
+fn replay_anchor_uses_the_miner_and_engine_under_the_selected_program() {
+    let miner = Pubkey::new_from_array([0x44; 32]);
+    let engine = [0x33; 32];
+    for program in [crate::ID, Pubkey::new_from_array([0x11; 32])] {
+        let (expected, _) =
+            Pubkey::find_program_address(&[b"replay_anchor_v1", miner.as_ref(), &engine], &program);
+        assert_eq!(find_replay_anchor_v1(program, miner, engine), expected);
+    }
+}

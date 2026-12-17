@@ -1,7 +1,8 @@
 use ambient_auction_api::{
     BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED, BUNDLE_ESCROW_V2_SEED,
     BUNDLE_VERIFICATION_DISPUTE_V2_SEED, BUNDLE_VERIFIER_PAGE_V2_SEED, CONFIG_POLICY_V2_SEED,
-    CONFIG_SEED, MINER_FLUX_BALANCE_SEED, PUBKEY_BYTES, REPLAY_CLASS_REMOVAL_V1_SEED,
+    CONFIG_SEED, MINER_FLUX_BALANCE_SEED, PUBKEY_BYTES, REPLAY_ANCHOR_V1_SEED,
+    REPLAY_CLASS_REMOVAL_V1_SEED,
 };
 use solana_sdk::pubkey::Pubkey;
 
@@ -41,6 +42,20 @@ pub fn find_config_policy_v2(target_program_id: Pubkey) -> Pubkey {
 pub fn miner_flux_balance_address(target_program_id: Pubkey, miner: Pubkey) -> Pubkey {
     Pubkey::find_program_address(
         &[MINER_FLUX_BALANCE_SEED, miner.as_ref()],
+        &target_program_id,
+    )
+    .0
+}
+
+/// The span-anchor account of one engine (`engine` is SHA-256 of the engine id).
+pub fn find_replay_anchor_v1(
+    target_program_id: Pubkey,
+    miner_node: impl ToClientPubkey,
+    engine: [u8; 32],
+) -> Pubkey {
+    let miner_node = miner_node.to_client_pubkey();
+    Pubkey::find_program_address(
+        &[REPLAY_ANCHOR_V1_SEED, miner_node.as_ref(), engine.as_ref()],
         &target_program_id,
     )
     .0

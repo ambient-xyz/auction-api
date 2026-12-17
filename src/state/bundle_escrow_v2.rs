@@ -126,6 +126,16 @@ pub struct BundleEscrowLifecycleV4Data {
 }
 
 impl BundleEscrowLifecycleV4Data {
+    /// Only for replay-enabled programs. Older programs store part of the round here.
+    pub fn replay_lane_enabled(&self) -> bool {
+        self.dispute_round_bytes[0] == 1
+    }
+
+    /// Only for replay-enabled programs. Preserves the reserved byte and the round.
+    pub fn set_replay_lane_enabled(&mut self, enabled: bool) {
+        self.dispute_round_bytes[0] = u8::from(enabled);
+    }
+
     /// Reads the round on replay-enabled programs. Round zero uses the original dispute address.
     pub fn replay_dispute_round(&self) -> u32 {
         let [_, _, round @ ..] = self.dispute_round_bytes;

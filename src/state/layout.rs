@@ -19,6 +19,7 @@ pub enum AccountDiscriminator {
     BundleEscrowV2 = 8,
     BundleVerifierPageV2 = 9,
     BundleVerificationDisputeV2 = 10,
+    ReplayAnchorV1 = 11,
     MinerFluxBalance = 13,
     ReplayClassRemovalV1 = 14,
 }
