@@ -1,3 +1,7 @@
 target/
 .idea/
 node_modules
+python/build/
+*.egg-info/
+__pycache__/
+*.pyc

@@ -283,6 +283,7 @@ dependencies = [
  "bytemuck",
  "serde_json",
  "solana-sdk",
+ "solana-vote-interface",
 ]
 
 [[package]]
