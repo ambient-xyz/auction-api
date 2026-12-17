@@ -14,7 +14,6 @@ pub use bid::*;
 pub mod flux_earnings;
 pub mod job_request;
 pub mod metadata;
-pub mod replay_class_removal_v1;
 pub mod request_tier;
 mod verification;
 
@@ -30,9 +29,11 @@ pub use flux_earnings::*;
 pub use job_request::*;
 pub use layout::*;
 pub use metadata::*;
-pub use replay_class_removal_v1::*;
 pub use request_tier::*;
 pub use verification::*;
+
+pub mod replay_class_removal_v1;
+pub use replay_class_removal_v1::*;
 
 #[cfg(feature = "serde")]
 use borsh::{BorshDeserialize, BorshSerialize};
