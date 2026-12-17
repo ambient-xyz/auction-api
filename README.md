@@ -5,6 +5,30 @@ It is the shared wire-format crate used by the on-chain program, clients, and
 services. Changes to instruction discriminators, instruction payloads, account
 ordering, or account layouts are therefore protocol changes.
 
+## Sending Solana transactions
+
+Use `ambient-auction-transaction` directly or through `ambient_auction_client::transaction`.
+The crate accepts Solana SDK 2.x instructions and signers for any program.
+It uses Solana's v1 compiler and `wincode` to encode the transaction.
+The validator and RPC provider must support v1 and transaction history.
+
+1. Get a recent blockhash and its last valid block height from the same RPC response.
+2. Call `prepare` with the payer, instructions, blockhash, and `Budget`.
+   Set nonzero limits for compute units and loaded account bytes.
+   Set the total priority fee in lamports. Use zero for no priority fee.
+   The v1 message carries these settings directly and includes every address.
+   Preparation rejects compute budget instructions and packets over 4,096 bytes, including signatures.
+3. To inspect the expected result, call `simulate` on the unsigned message.
+   Call `PreparedTransaction::sign` on that same message after the result passes your checks.
+4. For a payment, store the signed bytes, signature, and last valid height before broadcast.
+   Call `send_and_confirm`, or call `broadcast` and `confirm` separately.
+   After an interruption, use `SignedTransaction::from_wire` to verify and recover the exact bytes.
+   Check the original signature before replacing a payment. A timeout leaves the outcome unknown.
+
+`SignedTransaction::from_wire` accepts legacy, v0, and v1 receipts.
+The existing `TxSender` builds v0 transactions with optional address lookup tables.
+It shares the confirmation loop with the v1 sender.
+
 ## Versioned bundle pricing
 
 `AccountLayoutVersion::V4` combines lifecycle, Small credit, and pricing metadata.
@@ -43,6 +67,18 @@ The layout byte remains at 1544, and the account remains 1,568 bytes.
 Existing policy bytes and helper signatures stay unchanged.
 New default policies change only the layout byte from 5 to 4.
 Consumers must adopt these V4 source names before deployment.
+
+## Sending miner reward claims
+
+Use `TxSender::compile_v0_transaction` with a single winner or verifier claim.
+Set the auction program ID on the sender and let it add the compute budget.
+Pass the signed transaction, blockhash and last valid block height to
+`TxSender::send_and_confirm_compiled_claim`.
+
+When a node returns only text, the sender reads the error from the last
+program failure line. That line must name the configured auction program.
+`TxSendError::is_terminal_claim_error()` tells the caller to stop retrying.
+It covers both an earlier claim and a passed deadline, so it cannot prove payment.
 
 ## Building
 

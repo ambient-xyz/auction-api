@@ -9,3 +9,5 @@ fetch = []
 
 [dependencies]
 num-traits = "^0.2"
+
+[workspace]
