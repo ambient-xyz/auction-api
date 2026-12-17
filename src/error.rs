@@ -196,6 +196,12 @@ define_auction_errors! {
     InvalidVerifierSelectionAccounts = 80 => "Verifier selection account list is invalid",
     /// Too few eligible verifiers remain for the full committee.
     InsufficientEligibleVerifiers = 81 => "Insufficient eligible verifiers",
+    /// The replay settings do not satisfy the policy.
+    InvalidReplayPolicy = 82 => "Exact-replay policy is invalid",
+    /// The anchor account or its arguments are invalid.
+    InvalidReplayAnchor = 83 => "Replay anchor is invalid",
+    /// The anchor must follow the latest span.
+    ReplayAnchorOutOfOrder = 84 => "Replay anchor must follow the latest anchored span",
     /// The account status after execution does not match the expected status.
     PostconditionStatusTransition = 9000 => "Account status does not match the expected status",
     /// The account owner, size, or data layout after execution is invalid.

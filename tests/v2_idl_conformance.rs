@@ -94,9 +94,9 @@ fn shank_and_codama_cover_every_current_instruction() {
 }
 
 #[test]
-fn shank_and_codama_publish_the_postcondition_error_codes() {
+fn shank_and_codama_publish_the_replay_and_postcondition_error_codes() {
     let (shank, codama) = idls();
-    for code in 9000..=9007 {
+    for code in (82..=84).chain(9000..=9007) {
         let error = api::error::AuctionError::try_from_code(code).unwrap();
         let mut codama_name = error.name().to_owned();
         codama_name[..1].make_ascii_lowercase();

@@ -1413,6 +1413,233 @@
       },
       {
         "kind": "accountNode",
+        "name": "replayAnchorV1",
+        "size": 480,
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "header",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "name": "accountHeaderV1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "minerNode",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "engine",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "firstSpanId",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "anchorCount",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "bump",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "reserved0",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 7,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "recent",
+              "type": {
+                "kind": "arrayTypeNode",
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "name": "replayAnchorEntryV1"
+                },
+                "count": {
+                  "kind": "fixedCountNode",
+                  "value": 8
+                }
+              }
+            }
+          ]
+        },
+        "pda": {
+          "kind": "pdaLinkNode",
+          "name": "replayAnchorV1"
+        },
+        "discriminators": [
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 0,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 11
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 1,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 1
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 2,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 3,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 4,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 5,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 6,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "constantDiscriminatorNode",
+            "offset": 7,
+            "constant": {
+              "kind": "constantValueNode",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "value": {
+                "kind": "numberValueNode",
+                "number": 0
+              }
+            }
+          },
+          {
+            "kind": "sizeDiscriminatorNode",
+            "size": 480
+          }
+        ]
+      },
+      {
+        "kind": "accountNode",
         "name": "replayClassRemovalV1",
         "size": 16,
         "data": {
@@ -7157,6 +7384,44 @@
       },
       {
         "kind": "definedTypeNode",
+        "name": "replayAnchorEntryV1",
+        "type": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "name": "spanId",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "slot",
+              "type": {
+                "kind": "numberTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "name": "commitSha256",
+              "type": {
+                "kind": "fixedSizeTypeNode",
+                "size": 32,
+                "type": {
+                  "kind": "bytesTypeNode"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "definedTypeNode",
         "name": "reservedWordV2",
         "type": {
           "kind": "structTypeNode",
@@ -7917,6 +8182,33 @@
       },
       {
         "kind": "errorNode",
+        "name": "invalidReplayPolicy",
+        "code": 82,
+        "message": "Exact-replay policy is invalid",
+        "docs": [
+          "InvalidReplayPolicy: Exact-replay policy is invalid"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "invalidReplayAnchor",
+        "code": 83,
+        "message": "Replay anchor is invalid",
+        "docs": [
+          "InvalidReplayAnchor: Replay anchor is invalid"
+        ]
+      },
+      {
+        "kind": "errorNode",
+        "name": "replayAnchorOutOfOrder",
+        "code": 84,
+        "message": "Replay anchor must follow the latest anchored span",
+        "docs": [
+          "ReplayAnchorOutOfOrder: Replay anchor must follow the latest anchored span"
+        ]
+      },
+      {
+        "kind": "errorNode",
         "name": "postconditionStatusTransition",
         "code": 9000,
         "message": "Account status does not match the expected status",
@@ -8093,6 +8385,19 @@
       },
       {
         "kind": "constantNode",
+        "name": "replayAnchorV1AccountSize",
+        "type": {
+          "kind": "numberTypeNode",
+          "format": "u64",
+          "endian": "le"
+        },
+        "value": {
+          "kind": "numberValueNode",
+          "number": 480
+        }
+      },
+      {
+        "kind": "constantNode",
         "name": "replayClassRemovalV1AccountSize",
         "type": {
           "kind": "numberTypeNode",
@@ -8238,6 +8543,18 @@
         "value": {
           "kind": "stringValueNode",
           "string": "miner_flux_balance"
+        }
+      },
+      {
+        "kind": "constantNode",
+        "name": "replayAnchorV1Seed",
+        "type": {
+          "kind": "stringTypeNode",
+          "encoding": "utf8"
+        },
+        "value": {
+          "kind": "stringValueNode",
+          "string": "replay_anchor_v1"
         }
       },
       {
@@ -8706,6 +9023,41 @@
             "name": "miner",
             "type": {
               "kind": "publicKeyTypeNode"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "pdaNode",
+        "name": "replayAnchorV1",
+        "seeds": [
+          {
+            "kind": "constantPdaSeedNode",
+            "type": {
+              "kind": "stringTypeNode",
+              "encoding": "utf8"
+            },
+            "value": {
+              "kind": "stringValueNode",
+              "string": "replay_anchor_v1"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "minerNode",
+            "type": {
+              "kind": "publicKeyTypeNode"
+            }
+          },
+          {
+            "kind": "variablePdaSeedNode",
+            "name": "engine",
+            "type": {
+              "kind": "fixedSizeTypeNode",
+              "size": 32,
+              "type": {
+                "kind": "bytesTypeNode"
+              }
             }
           }
         ]

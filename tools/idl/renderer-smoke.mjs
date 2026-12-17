@@ -23,13 +23,13 @@ try {
     '--moduleResolution', 'Node', '--types', 'node', '--skipLibCheck', '--esModuleInterop',
     join(js, 'src/generated/index.ts'),
   ], { cwd: root, stdio: 'inherit' });
-  for (const script of ['select-accounts.cjs', 'removals.mjs']) {
+  for (const script of ['select-accounts.cjs', 'removals.mjs', 'anchors.mjs']) {
     execFileSync(process.execPath, [join(fixtures, script), join(output, 'index.js')], { stdio: 'inherit' });
   }
 
   cpSync(join(fixtures, 'rust'), rust, { recursive: true });
   await codama.accept(renderRust(rust, { anchorTraits: false, formatCode: false, syncCargoToml: true }));
-  execFileSync('cargo', ['test', '--locked', '--test', 'pages', '--test', 'removals'], { cwd: rust, stdio: 'inherit' });
+  execFileSync('cargo', ['test', '--locked', '--test', 'pages', '--test', 'removals', '--test', 'anchors'], { cwd: rust, stdio: 'inherit' });
 } catch (error) {
   console.error('Generated clients retained at', temporary);
   throw error;

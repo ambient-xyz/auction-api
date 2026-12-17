@@ -834,6 +834,29 @@ pub struct ConfigPolicyV2 {
     pub reserved_tail: [u8; 16],
 }
 
+#[derive(ShankType)]
+#[repr(C)]
+pub struct ReplayAnchorEntryV1 {
+    pub span_id: u64,
+    pub slot: u64,
+    pub commit_sha256: [u8; 32],
+}
+
+/// Derived from `replay_anchor_v1`, the miner node key and the engine ID hash.
+#[derive(ShankAccount)]
+#[repr(C)]
+pub struct ReplayAnchorV1 {
+    pub header: AccountHeaderV1,
+    pub miner_node: Pubkey,
+    pub engine: [u8; 32],
+    pub first_span_id: u64,
+    pub anchor_count: u64,
+    pub bump: u8,
+    #[padding]
+    pub reserved0: [u8; 7],
+    pub recent: [ReplayAnchorEntryV1; 8],
+}
+
 /// PDA seeds: `replay_class_removal_v1`, 32-byte class ID, verifier node public key.
 #[derive(ShankAccount)]
 #[repr(C)]

@@ -540,6 +540,68 @@
       }
     },
     {
+      "name": "ReplayAnchorV1",
+      "type": {
+        "fields": [
+          {
+            "name": "header",
+            "type": {
+              "defined": "AccountHeaderV1"
+            }
+          },
+          {
+            "name": "minerNode",
+            "type": "publicKey"
+          },
+          {
+            "name": "engine",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "firstSpanId",
+            "type": "u64"
+          },
+          {
+            "name": "anchorCount",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "attrs": [
+              "padding"
+            ],
+            "name": "reserved0",
+            "type": {
+              "array": [
+                "u8",
+                7
+              ]
+            }
+          },
+          {
+            "name": "recent",
+            "type": {
+              "array": [
+                {
+                  "defined": "ReplayAnchorEntryV1"
+                },
+                8
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "ReplayClassRemovalV1",
       "type": {
         "fields": [
@@ -600,6 +662,11 @@
       "value": "24"
     },
     {
+      "name": "REPLAY_ANCHOR_V1_ACCOUNT_SIZE",
+      "type": "u64",
+      "value": "480"
+    },
+    {
       "name": "REPLAY_CLASS_REMOVAL_V1_ACCOUNT_SIZE",
       "type": "u64",
       "value": "16"
@@ -658,6 +725,11 @@
       "name": "MINER_FLUX_BALANCE_SEED",
       "type": "string",
       "value": "\"miner_flux_balance\""
+    },
+    {
+      "name": "REPLAY_ANCHOR_V1_SEED",
+      "type": "string",
+      "value": "\"replay_anchor_v1\""
     },
     {
       "name": "REPLAY_CLASS_REMOVAL_V1_SEED",
@@ -1165,6 +1237,21 @@
       "code": 81,
       "msg": "Insufficient eligible verifiers",
       "name": "InsufficientEligibleVerifiers"
+    },
+    {
+      "code": 82,
+      "msg": "Exact-replay policy is invalid",
+      "name": "InvalidReplayPolicy"
+    },
+    {
+      "code": 83,
+      "msg": "Replay anchor is invalid",
+      "name": "InvalidReplayAnchor"
+    },
+    {
+      "code": 84,
+      "msg": "Replay anchor must follow the latest anchored span",
+      "name": "ReplayAnchorOutOfOrder"
     },
     {
       "code": 9000,
@@ -2342,6 +2429,20 @@
         "pda": "minerFluxBalance",
         "size": 24
       },
+      "replayAnchorV1": {
+        "header": [
+          11,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "pda": "replayAnchorV1",
+        "size": 480
+      },
       "replayClassRemovalV1": {
         "header": [
           14,
@@ -2436,6 +2537,16 @@
         0,
         0
       ],
+      "replayAnchorV1": [
+        11,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
       "replayClassRemovalV1": [
         14,
         1,
@@ -2500,6 +2611,14 @@
         "seeds": [
           "miner_flux_balance",
           "miner"
+        ]
+      },
+      {
+        "name": "replayAnchorV1",
+        "seeds": [
+          "replay_anchor_v1",
+          "miner_node",
+          "engine"
         ]
       },
       {
@@ -4285,6 +4404,31 @@
               "array": [
                 "u8",
                 2
+              ]
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ReplayAnchorEntryV1",
+      "type": {
+        "fields": [
+          {
+            "name": "spanId",
+            "type": "u64"
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          },
+          {
+            "name": "commitSha256",
+            "type": {
+              "array": [
+                "u8",
+                32
               ]
             }
           }
