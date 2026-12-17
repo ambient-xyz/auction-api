@@ -32,7 +32,9 @@ fn v2_account_bytes_remain_stable() {
         posted_output_tokens: 0x3132_3334_3536_3738,
         claim_deadline_slot: 0x4142_4344_4546_4748,
         verifier_page_count: 3,
-        _reserved1: [17, 18, 19, 20],
+        paid_dispute_bond_bps: u16::from_le_bytes([17, 18]).into(),
+        ordinary_payout_pending: 19,
+        _reserved1: 20,
         verifier_reward_remaining: [21, 22, 23],
         ..Default::default()
     };

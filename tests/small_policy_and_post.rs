@@ -225,7 +225,7 @@ fn small_policy_json_names_credit_fields_and_retains_unused_storage() {
     policy.set_small_credit_slash_sequence(0x0102_0304_0506_0708);
     policy.reserved_words[2] = [9; 32];
 
-    let json = serde_json::to_value(&policy).unwrap();
+    let json = serde_json::to_value(policy).unwrap();
     assert_eq!(
         json["small_credit_mint"],
         bs58::encode([5; 32]).into_string()

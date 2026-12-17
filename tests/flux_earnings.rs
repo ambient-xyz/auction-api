@@ -150,3 +150,22 @@ fn dispute_round_uses_the_last_four_lifecycle_bytes() {
     assert_eq!(&bytemuck::bytes_of(&lifecycle)[2..8], &[1, 0, 4, 3, 2, 1]);
     assert_eq!(lifecycle.dispute_round(), 0x01020304);
 }
+
+#[test]
+fn pre_replay_dispute_round_preserves_original_offsets() {
+    let mut lifecycle = ambient_auction_api::BundleEscrowLifecycleV4Data::default();
+    bytemuck::bytes_of_mut(&mut lifecycle)[6] = 0xAA;
+    bytemuck::bytes_of_mut(&mut lifecycle)[7] = 0xBB;
+    lifecycle.set_pre_replay_dispute_round(0x01020304);
+    assert_eq!(
+        &bytemuck::bytes_of(&lifecycle)[2..8],
+        &[4, 3, 2, 1, 0xAA, 0xBB]
+    );
+    assert_eq!(lifecycle.pre_replay_dispute_round(), 0x01020304);
+    lifecycle.advance_pre_replay_dispute_round();
+    assert_eq!(lifecycle.pre_replay_dispute_round(), 0x01020305);
+    assert_eq!(
+        &bytemuck::bytes_of(&lifecycle)[2..8],
+        &[5, 3, 2, 1, 0xAA, 0xBB]
+    );
+}

@@ -81,6 +81,7 @@ pub struct BundleVerifierPagePricingV4Data {
 #[derive(Debug)]
 pub struct BundleVerifierPageV2Ref<'a> {
     header: &'a AccountHeaderV1,
+    layout: ParsedAccountLayout,
     raw: &'a RawBundleVerifierPageV2Data,
     tail: &'a [u8],
 }
@@ -88,6 +89,7 @@ pub struct BundleVerifierPageV2Ref<'a> {
 #[derive(Debug)]
 pub struct BundleVerifierPageV2Mut<'a> {
     header: &'a mut AccountHeaderV1,
+    layout: ParsedAccountLayout,
     raw: &'a mut RawBundleVerifierPageV2Data,
     tail: &'a mut [u8],
 }
@@ -127,7 +129,7 @@ impl<'a> BundleVerifierPageV2Ref<'a> {
     }
 
     pub fn layout(&self) -> ParsedAccountLayout {
-        self.header.layout().unwrap()
+        self.layout
     }
 
     pub fn as_raw(&self) -> &RawBundleVerifierPageV2Data {
@@ -143,6 +145,48 @@ impl<'a> BundleVerifierPageV2Ref<'a> {
             return None;
         }
         bytemuck::try_from_bytes(self.tail).ok()
+    }
+
+    fn canonical_hash_tail(&self) -> Option<&'a [u8]> {
+        match self.header.layout()?.version {
+            AccountLayoutVersion::V4 => self
+                .tail
+                .get(..std::mem::size_of::<[u64; MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES]>()),
+            AccountLayoutVersion::V1 | AccountLayoutVersion::V2 | AccountLayoutVersion::V3 => {
+                Some(self.tail)
+            }
+            AccountLayoutVersion::LegacyV0 => None,
+        }
+    }
+
+    /// Canonical byte slices hashed for a proposed verifier-page update before writing it.
+    pub fn proposed_hash_parts<'b>(
+        &self,
+        raw: &'b RawBundleVerifierPageV2Data,
+        input_tokens: Option<&'b [u64; MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES]>,
+    ) -> Option<[&'b [u8]; 3]>
+    where
+        'a: 'b,
+    {
+        let existing_tail = self.canonical_hash_tail()?;
+        let tail = match input_tokens {
+            Some(tokens) => {
+                let version = self.header.layout()?.version;
+                let token_bytes = bytemuck::bytes_of(tokens);
+                if !matches!(version, AccountLayoutVersion::V3 | AccountLayoutVersion::V4)
+                    || existing_tail.len() != token_bytes.len()
+                {
+                    return None;
+                }
+                token_bytes
+            }
+            None => existing_tail,
+        };
+        Some([
+            bytemuck::bytes_of(self.header),
+            bytemuck::bytes_of(raw),
+            tail,
+        ])
     }
 }
 
@@ -218,7 +262,7 @@ impl<'a> BundleVerifierPageV2Mut<'a> {
     }
 
     pub fn layout(&self) -> ParsedAccountLayout {
-        self.header.layout().unwrap()
+        self.layout
     }
 
     pub fn as_raw(&self) -> &RawBundleVerifierPageV2Data {
@@ -308,7 +352,12 @@ impl RawBundleVerifierPageV2Data {
 
         let (raw_bytes, tail) = raw_bytes.split_at(Self::PAYLOAD_LEN);
         let raw = bytemuck::try_from_bytes::<RawBundleVerifierPageV2Data>(raw_bytes).ok()?;
-        Some(BundleVerifierPageV2Ref { header, raw, tail })
+        Some(BundleVerifierPageV2Ref {
+            header,
+            layout,
+            raw,
+            tail,
+        })
     }
 
     pub fn from_bytes_mut(bytes: &mut [u8]) -> Option<BundleVerifierPageV2Mut<'_>> {
@@ -329,7 +378,12 @@ impl RawBundleVerifierPageV2Data {
 
         let (raw_bytes, tail) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         let raw = bytemuck::try_from_bytes_mut::<RawBundleVerifierPageV2Data>(raw_bytes).ok()?;
-        Some(BundleVerifierPageV2Mut { header, raw, tail })
+        Some(BundleVerifierPageV2Mut {
+            header,
+            layout,
+            raw,
+            tail,
+        })
     }
 
     pub fn read(bytes: &[u8]) -> Option<Self> {
@@ -354,11 +408,10 @@ impl RawBundleVerifierPageV2Data {
         }
 
         let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
-        header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1 {
-            discriminator: AccountDiscriminator::BundleVerifierPageV2 as u8,
-            version: version as u8,
-            reserved: [0; 6],
-        }));
+        header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1::with_version(
+            AccountDiscriminator::BundleVerifierPageV2,
+            version,
+        )));
         let (raw_bytes, reserved_bytes) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         raw_bytes.copy_from_slice(bytemuck::bytes_of(self));
         reserved_bytes.fill(0);
@@ -388,10 +441,6 @@ impl RawBundleVerifierPageV2Data {
 /// the signed finalization message already binds the escrow lifecycle.
 pub fn bundle_verifier_page_hash_bytes(bytes: &[u8]) -> Option<&[u8]> {
     let page = BundleVerifierPageV2::from_bytes(bytes)?;
-    Some(if page.layout().version == AccountLayoutVersion::V4 {
-        &bytes[..BundleVerifierPageV2::LEN_V1
-            + std::mem::size_of::<[u64; MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES]>()]
-    } else {
-        bytes
-    })
+    let tail = page.canonical_hash_tail()?;
+    bytes.get(..BundleVerifierPageV2::LEN_V1.checked_add(tail.len())?)
 }

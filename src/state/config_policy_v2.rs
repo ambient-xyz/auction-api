@@ -1,14 +1,19 @@
 use super::{AccountLayoutVersion, Pubkey, RequestTier};
+use crate::error::AuctionError;
 use crate::MAX_VERIFIERS_PER_AUCTION;
+#[cfg(feature = "serde")]
+use borsh::{BorshDeserialize, BorshSerialize};
 use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
+use std::ops::{BitAnd, BitOr, BitOrAssign};
 
 pub const CONFIG_POLICY_V2_ADMIN_CAPACITY: usize = 8;
 pub const CONFIG_POLICY_V2_SERVICE_CAPACITY: usize = 16;
 pub const CONFIG_POLICY_V2_TIER_CONFIG_COUNT: usize = 5;
 const PRODUCTION_V2_VERIFIER_QUORUM: u8 = 2;
 const PRODUCTION_MAX_AUCTION_CREDITS_PER_UPDATE: u64 = 1_000_000_000;
+const MAX_PAID_DISPUTE_BOND_BPS: u16 = 10_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
@@ -22,41 +27,173 @@ pub enum ConfigPolicyV2Flag {
     AllowServicePageBackedFinalizePayout = 5,
 }
 
+bitflags::bitflags! {
+    #[derive(Pod, Zeroable, Clone, Copy, Debug, Default, PartialEq, Eq)]
+    #[repr(transparent)]
+    struct RawConfigPolicyV2Flags: u64 {
+        const ALLOW_SERVICE_OPEN_ESCROW_ARGS_BYPASS = 1 << 0;
+        const ALLOW_SERVICE_COMMIT_OVERRIDE = 1 << 1;
+        const ALLOW_SERVICE_RESULT_POST_OVERRIDE = 1 << 2;
+        const ALLOW_SERVICE_FINALIZE_OVERRIDE = 1 << 3;
+        const ALLOW_SERVICE_PAGE_BACKED_FINALIZE_BYPASS = 1 << 4;
+        const ALLOW_SERVICE_PAGE_BACKED_FINALIZE_PAYOUT = 1 << 5;
+    }
+}
+
 impl ConfigPolicyV2Flag {
     pub const fn mask(self) -> ConfigPolicyV2Flags {
-        ConfigPolicyV2Flags(1u64 << self as u8)
+        match self {
+            Self::AllowServiceOpenEscrowArgsBypass => {
+                ConfigPolicyV2Flags::ALLOW_SERVICE_OPEN_ESCROW_ARGS_BYPASS
+            }
+            Self::AllowServiceCommitOverride => ConfigPolicyV2Flags::ALLOW_SERVICE_COMMIT_OVERRIDE,
+            Self::AllowServiceResultPostOverride => {
+                ConfigPolicyV2Flags::ALLOW_SERVICE_RESULT_POST_OVERRIDE
+            }
+            Self::AllowServiceFinalizeOverride => {
+                ConfigPolicyV2Flags::ALLOW_SERVICE_FINALIZE_OVERRIDE
+            }
+            Self::AllowServicePageBackedFinalizeBypass => {
+                ConfigPolicyV2Flags::ALLOW_SERVICE_PAGE_BACKED_FINALIZE_BYPASS
+            }
+            Self::AllowServicePageBackedFinalizePayout => {
+                ConfigPolicyV2Flags::ALLOW_SERVICE_PAGE_BACKED_FINALIZE_PAYOUT
+            }
+        }
     }
 }
 
 #[derive(Pod, Clone, Copy, Zeroable, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
 #[repr(transparent)]
-pub struct ConfigPolicyV2Flags(u64);
+pub struct ConfigPolicyV2Flags(RawConfigPolicyV2Flags);
+
+#[cfg(feature = "serde")]
+impl Serialize for ConfigPolicyV2Flags {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        Serialize::serialize(&self.bits(), serializer)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> Deserialize<'de> for ConfigPolicyV2Flags {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        <u64 as Deserialize>::deserialize(deserializer).map(Self::from_bits_retain)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl BorshSerialize for ConfigPolicyV2Flags {
+    fn serialize<W: std::io::Write>(&self, writer: &mut W) -> std::io::Result<()> {
+        BorshSerialize::serialize(&self.bits(), writer)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl BorshDeserialize for ConfigPolicyV2Flags {
+    fn deserialize_reader<R: std::io::Read>(reader: &mut R) -> std::io::Result<Self> {
+        u64::deserialize_reader(reader).map(Self::from_bits_retain)
+    }
+}
 
 impl ConfigPolicyV2Flags {
+    pub const ALLOW_SERVICE_OPEN_ESCROW_ARGS_BYPASS: Self =
+        Self(RawConfigPolicyV2Flags::ALLOW_SERVICE_OPEN_ESCROW_ARGS_BYPASS);
+    pub const ALLOW_SERVICE_COMMIT_OVERRIDE: Self =
+        Self(RawConfigPolicyV2Flags::ALLOW_SERVICE_COMMIT_OVERRIDE);
+    pub const ALLOW_SERVICE_RESULT_POST_OVERRIDE: Self =
+        Self(RawConfigPolicyV2Flags::ALLOW_SERVICE_RESULT_POST_OVERRIDE);
+    pub const ALLOW_SERVICE_FINALIZE_OVERRIDE: Self =
+        Self(RawConfigPolicyV2Flags::ALLOW_SERVICE_FINALIZE_OVERRIDE);
+    pub const ALLOW_SERVICE_PAGE_BACKED_FINALIZE_BYPASS: Self =
+        Self(RawConfigPolicyV2Flags::ALLOW_SERVICE_PAGE_BACKED_FINALIZE_BYPASS);
+    pub const ALLOW_SERVICE_PAGE_BACKED_FINALIZE_PAYOUT: Self =
+        Self(RawConfigPolicyV2Flags::ALLOW_SERVICE_PAGE_BACKED_FINALIZE_PAYOUT);
+
     pub const fn empty() -> Self {
-        Self(0)
+        Self(RawConfigPolicyV2Flags::empty())
+    }
+
+    pub const fn all() -> Self {
+        Self(RawConfigPolicyV2Flags::all())
     }
 
     pub const fn from_flag(flag: ConfigPolicyV2Flag) -> Self {
         flag.mask()
     }
 
+    pub const fn from_bits(bits: u64) -> Option<Self> {
+        match RawConfigPolicyV2Flags::from_bits(bits) {
+            Some(raw) => Some(Self(raw)),
+            None => None,
+        }
+    }
+
+    pub const fn from_bits_truncate(bits: u64) -> Self {
+        Self(RawConfigPolicyV2Flags::from_bits_truncate(bits))
+    }
+
+    pub const fn from_bits_retain(bits: u64) -> Self {
+        Self(RawConfigPolicyV2Flags::from_bits_retain(bits))
+    }
+
     pub const fn bits(self) -> u64 {
-        self.0
+        self.0.bits()
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub const fn intersects(self, other: Self) -> bool {
+        self.0.intersects(other.0)
     }
 
     pub const fn contains(self, flag: ConfigPolicyV2Flag) -> bool {
-        self.0 & flag.mask().0 != 0
+        self.0.contains(flag.mask().0)
     }
 
     pub const fn contains_all(self, flags: Self) -> bool {
-        self.0 & flags.0 == flags.0
+        self.0.contains(flags.0)
     }
 
     pub const fn union(self, other: Self) -> Self {
-        Self(self.0 | other.0)
+        Self(self.0.union(other.0))
+    }
+
+    pub fn insert(&mut self, other: Self) {
+        self.0.insert(other.0);
+    }
+
+    pub fn remove(&mut self, other: Self) {
+        self.0.remove(other.0);
+    }
+}
+
+impl BitOr for ConfigPolicyV2Flags {
+    type Output = Self;
+
+    fn bitor(self, rhs: Self) -> Self::Output {
+        self.union(rhs)
+    }
+}
+
+impl BitAnd for ConfigPolicyV2Flags {
+    type Output = Self;
+
+    fn bitand(self, rhs: Self) -> Self::Output {
+        Self(self.0.intersection(rhs.0))
+    }
+}
+
+impl BitOrAssign for ConfigPolicyV2Flags {
+    fn bitor_assign(&mut self, rhs: Self) {
+        self.insert(rhs);
     }
 }
 
@@ -305,5 +442,94 @@ impl ConfigPolicyV2 {
     pub fn set_small_credit_slash_sequence(&mut self, sequence: u64) {
         self.small_credit_slash_sequence = sequence;
         self._reserved_small_credit_slash_sequence.fill(0);
+    }
+
+    /// Checks the policy for the required account layout and available slot history.
+    pub fn validate(
+        &self,
+        required_layout: AccountLayoutVersion,
+        max_slot_history_entries: u64,
+    ) -> Result<(), AuctionError> {
+        // Service signers must never control the policy that grants their privileges.
+        if self
+            .admin_authorities
+            .iter()
+            .any(|admin| *admin != Pubkey::default() && self.service_authorities.contains(admin))
+        {
+            return Err(AuctionError::InvalidConfigPolicyV2Args);
+        }
+
+        if self.configured_v2_account_layout_version() != Ok(required_layout) {
+            return Err(AuctionError::InvalidAccountLayoutVersion);
+        }
+
+        let verifier_count = usize::from(self.v2_verifiers_per_auction);
+        if !(1..=MAX_VERIFIERS_PER_AUCTION).contains(&verifier_count) {
+            return Err(AuctionError::InvalidVerifierCount);
+        }
+
+        let verifier_quorum = usize::from(self.v2_verifier_quorum);
+        if !(1..=verifier_count).contains(&verifier_quorum) || verifier_quorum > 2 {
+            return Err(AuctionError::InvalidVerifierQuorum);
+        }
+
+        if !self.small_credit_settings_word_is_canonical()
+            || !self.small_credit_settings().validate()
+            || !self.small_credit_slash_sequence_word_is_canonical()
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if self.max_auction_credits_per_update == 0 {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+
+        if self
+            .tier_configs
+            .iter()
+            .any(|tier_config| !tier_config.validate())
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if self.tier_configs.iter().any(|tier_config| {
+            tier_config
+                .settlement_window_slots
+                .checked_add(tier_config.result_window_slots)
+                .is_none_or(|window| window > max_slot_history_entries)
+        }) {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+
+        let dispute_window = self.dispute_verification_window_slots;
+        let missed_window = self.missed_verification_dispute_window_slots;
+        let paid_window = self.paid_verification_dispute_window_slots;
+        let paid_bond = self.paid_verification_dispute_bond_lamports;
+        if missed_window > u64::from(u32::MAX)
+            || dispute_window > u64::from(u32::MAX)
+            || paid_window > u64::from(u32::MAX)
+            || dispute_window > max_slot_history_entries
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if (missed_window != 0 || paid_window != 0) && dispute_window == 0 {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if paid_window != 0 && paid_bond == 0 {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        if self.paid_dispute_bond_bps() > MAX_PAID_DISPUTE_BOND_BPS {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        let dispute_timeline = dispute_window
+            .checked_add(missed_window.max(paid_window))
+            .ok_or(AuctionError::InvalidTierConfig)?;
+        if self
+            .tier_configs
+            .iter()
+            .any(|tier_config| dispute_timeline > tier_config.claim_window_slots)
+        {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+
+        Ok(())
     }
 }

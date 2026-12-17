@@ -651,16 +651,13 @@ fn historical_and_extended_results_with_optional_accounts() {
 
 #[test]
 fn unsupported_instructions_return_errors() {
-    for data in [vec![24, 1, 2], vec![36], vec![255]] {
+    for tag in (0..=11).chain([24, 36, 255]) {
         assert_eq!(
-            parse_instruction(&data, &[[7; 32]]),
-            Err(ParseInstructionError::InstructionKeyMismatch)
+            parse_instruction(&[tag, 1, 2], &[[7; 32]]),
+            Err(ParseInstructionError::InstructionKeyMismatch),
+            "tag {tag}"
         );
     }
-    assert_eq!(
-        parse_instruction(&[11], &[[7; 32]]),
-        Err(ParseInstructionError::InstructionNotParsable)
-    );
 }
 
 #[test]
@@ -674,16 +671,182 @@ fn empty_data_returns_an_error() {
 }
 
 #[test]
-fn append_data_names_and_requires_all_three_accounts() {
-    let accounts = [[2; 32], [0; 32], [1; 32]];
-    let parsed = parse_instruction(&[10], &accounts).unwrap();
-    assert_eq!(parsed.instruction_type, "append_data");
-    assert_eq!(
-        parsed.info,
-        json!({"data_authority": key(2), "data_account": key(0), "system_program": key(1)})
+fn select_verifiers_five_accounts_and_optional_trailing_accounts_parse() {
+    use ambient_auction_api::{CommitAuctionSettlementV2Args, ExpireBundleEscrowV2Args};
+
+    // 5-account SelectBundleVerifiersV2 (paid replacement with dispute + bond refund recipient)
+    assert_parsed(
+        SelectBundleVerifiersV2Args {}.to_bytes(),
+        3,
+        &[3, 1, 5, 0, 4],
+        json!({
+            "type": "select_bundle_verifiers_v2",
+            "info": {
+                "bundle_escrow": key(3),
+                "auction_verifiers": key(1),
+                "slot_hashes": key(5),
+                "bundle_verification_dispute": key(0),
+                "bond_refund_recipient": key(4),
+            }
+        }),
     );
-    assert_eq!(
-        parse_instruction(&[10], &accounts[..2]),
-        Err(ParseInstructionError::InstructionKeyMismatch)
+
+    // OpenPricedBundleEscrowV4 with 5th optional refund_recipient account
+    assert_parsed(
+        OpenPricedBundleEscrowV4Args {
+            bundle_version: 5,
+            reward_tier: 3,
+            bundle_hash: [1; 32],
+            coordinator: [6; 32],
+            requester_refund_recipient: [7; 32],
+            total_input_tokens: 111,
+            max_output_tokens: 222,
+            escrow_lamports: 333,
+            expected_page_count: 3,
+            pricing_commitment: [1; 32],
+            ..OpenPricedBundleEscrowV4Args::zeroed()
+        }
+        .to_bytes(),
+        4,
+        &[3, 1, 5, 0, 7],
+        json!({
+            "type": "open_priced_bundle_escrow_v4",
+            "info": {
+                "payer": key(3),
+                "bundle_escrow": key(1),
+                "config_policy": key(5),
+                "system_program": key(0),
+                "refund_recipient": key(7),
+                "bundle_version": 5,
+                "reward_tier": {"name": "small", "value": 3},
+                "bundle_hash": HASH,
+                "coordinator": key(6),
+                "requester_refund_recipient": key(7),
+                "total_input_tokens": 111,
+                "max_output_tokens": 222,
+                "escrow_lamports": 333,
+                "expected_page_count": 3,
+                "pricing_commitment": HASH,
+            }
+        }),
+    );
+
+    // ExpireBundleEscrowV2 with disputed trailing accounts (dispute + bond_refund_recipient + optional winner_node)
+    assert_parsed(
+        ExpireBundleEscrowV2Args {}.to_bytes(),
+        3,
+        &[3, 1, 5, 0, 4],
+        json!({
+            "type": "expire_bundle_escrow_v2",
+            "info": {
+                "bundle_escrow": key(3),
+                "requester_refund_recipient": key(1),
+                "config_policy": key(5),
+                "bundle_verification_dispute": key(0),
+                "bond_refund_recipient": key(4),
+            }
+        }),
+    );
+    assert_parsed(
+        ExpireBundleEscrowV2Args {}.to_bytes(),
+        3,
+        &[3, 1, 5, 0, 4, 2],
+        json!({
+            "type": "expire_bundle_escrow_v2",
+            "info": {
+                "bundle_escrow": key(3),
+                "requester_refund_recipient": key(1),
+                "config_policy": key(5),
+                "bundle_verification_dispute": key(0),
+                "bond_refund_recipient": key(4),
+                "winner_node": key(2),
+            }
+        }),
+    );
+
+    // DisputeBundleVerificationV2 with 7th optional auction_verifiers account
+    assert_parsed(
+        DisputeBundleVerificationV2Args {
+            kind: BundleVerificationDisputeV2Kind::PaidVerdictDispute,
+            _reserved: [0; 7],
+        }
+        .to_bytes(),
+        6,
+        &[3, 1, 5, 0, 4, 2, 8],
+        json!({
+            "type": "dispute_bundle_verification_v2",
+            "info": {
+                "dispute_payer": key(3),
+                "bundle_escrow": key(1),
+                "bundle_verification_dispute": key(5),
+                "bond_refund_recipient": key(0),
+                "config_policy": key(4),
+                "system_program": key(2),
+                "auction_verifiers": key(8),
+                "kind": {"name": "paid_verdict_dispute", "value": 2},
+            }
+        }),
+    );
+
+    // CommitAuctionSettlementV2 with 5th & 6th optional SmallV3 verifier selection accounts
+    assert_parsed(
+        CommitAuctionSettlementV2Args {
+            auction_hash: [1; 32],
+            winner_node_pubkey: [7; 32],
+            clearing_price_per_output_token: 42,
+        }
+        .to_bytes(),
+        4,
+        &[3, 1, 5, 0, 8, 9],
+        json!({
+            "type": "commit_auction_settlement_v2",
+            "info": {
+                "coordinator": key(3),
+                "bundle_escrow": key(1),
+                "config_policy": key(5),
+                "winner_vote_account": key(0),
+                "auction_verifiers": key(8),
+                "slot_hashes": key(9),
+                "auction_hash": HASH,
+                "winner_node_pubkey": key(7),
+                "clearing_price_per_output_token": 42,
+            }
+        }),
+    );
+
+    // SetConfigPolicyV2 with 3rd optional mint account
+    let (_, tier_json) = tier_config();
+    let policy_mint_patch = SetConfigPolicyV2Args {
+        patch_kind: ConfigPolicyV2PatchKind::SMALL_CREDIT_SETTINGS,
+        authority: [7; 32].into(),
+        tier_config: tier_config().0,
+        ..SetConfigPolicyV2Args::zeroed()
+    };
+    assert_parsed(
+        policy_mint_patch.to_bytes(),
+        2,
+        &[3, 1, 7],
+        json!({
+            "type": "set_config_policy_v2",
+            "info": {
+                "authority": key(3),
+                "config_policy": key(1),
+                "mint": key(7),
+                "patch_kind": {"name": "small_credit_settings", "value": 7},
+                "authority_kind": {"name": "admin", "value": 0},
+                "authority_index": 0,
+                "authority_pubkey": key(7),
+                "tier": {"name": "eco", "value": 0},
+                "tier_config": tier_json,
+                "policy_flags": {"bits": 0, "names": []},
+                "max_auction_credits_per_update": 0,
+                "v2_verifiers_per_auction": 0,
+                "v2_verifier_quorum": 0,
+                "missed_verification_dispute_window_slots": 0,
+                "dispute_verification_window_slots": 0,
+                "paid_verification_dispute_window_slots": 0,
+                "paid_verification_dispute_bond_lamports": 0,
+            }
+        }),
     );
 }
