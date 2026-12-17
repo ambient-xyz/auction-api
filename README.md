@@ -1,9 +1,11 @@
-# Ambient Auction
+# Ambient Auction SDK
 
-This repo contains the datastructures that make up the Ambient auction program.
-It is the shared wire-format crate used by the on-chain program, clients, and
-services. Changes to instruction discriminators, instruction payloads, account
-ordering, or account layouts are therefore protocol changes.
+Open all auction SDK pull requests in [ambient-xyz/auction-api](https://github.com/ambient-xyz/auction-api).
+Include related API, interface, client, and test changes in one pull request.
+The [contribution guide](CONTRIBUTING.md) shows where each change belongs and how to test it.
+
+The auction program, clients, and services share the data formats in the root crate.
+Changes to instruction numbers, payloads, account order, or account layouts change the protocol.
 
 ## Sending Solana transactions
 

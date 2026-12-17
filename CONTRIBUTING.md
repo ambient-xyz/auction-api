@@ -1,15 +1,27 @@
-# Add or change an instruction
+# Contribute to the auction SDK
 
-Every instruction that the auction program accepts needs a parser and tests in `ambient-auction-interface`.
-The `Interface compatibility` workflow tests the proposed API code against interface `main`.
-It also makes sure that Cargo uses this API checkout rather than the pinned dependency.
+Open one pull request in [ambient-xyz/auction-api](https://github.com/ambient-xyz/auction-api) for each change.
+Include the related code, generated files, and tests together.
+While [#61](https://github.com/ambient-xyz/auction-api/pull/61) is open, base your work on its branch, `hema/eng-786-independent-payouts`.
+After it merges, target `main`.
 
-1. Update the API instruction definition and its encoding tests.
-2. Add the matching interface parser and account validation tests.
-3. Pin the proposed API commit in the interface pull request.
-4. Merge the interface pull request after `Interface tests` passes.
-5. Rerun `Interface compatibility` on this API pull request.
-6. Merge this API pull request after that check passes.
+| Change | Where to work |
+| --- | --- |
+| Shared types, instruction definitions, and account layouts | [Root API crate](src) |
+| Instruction parsing and account validation | [Interface](crates/interface) |
+| Address helpers and instruction builders | [Client](crates/client) |
+| Transaction signing, broadcast, and confirmation | [Transaction](crates/transaction) |
+
+## Add or change an instruction
+
+1. Update the API definition and test its encoding.
+2. Add the interface parser and test valid and invalid accounts, including optional accounts.
+3. Update the client builder and test the instruction bytes, account order, and permissions.
+
+The `Interface compatibility` workflow tests all four crates from the same checkout.
+
+The interface checks signatures, account owners, write permissions, and fixed addresses.
+Keep decisions about stored authorities, deadlines, and payments in the auction program.
 
 The interface test match must name each API instruction explicitly.
 A new variant without an interface case fails compilation.
@@ -20,7 +32,9 @@ Its instruction match names every variant. A new variant without a parser case f
 When instruction fields or accepted formats change, update the parser and its expected JSON tests in the same pull request.
 Keep cases for historical formats that RPC clients still read.
 
-The required `Interface compatibility` job also checks both IDLs and their generated clients.
+## Update generated clients
+
+The `Interface compatibility` job also checks both interface definition files (IDLs) and their generated clients.
 When an instruction, argument format, account layout, or address seed changes, update its IDL definition in this pull request.
 Run `pnpm idl` and commit both JSON files, the generated reference, the generated Rust client, and the generated Python miner package (`python/src/ambient_auction_miner_idl/__init__.py`).
 The Rust tests compare the published definitions with the API and cover historical account bytes.
