@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  AMBIENT_AUCTION_PROGRAM_ID: Auction111111111111111111111111111111111111
+
 jobs:
   interface:
     name: Interface compatibility

@@ -7,6 +7,17 @@ The [contribution guide](CONTRIBUTING.md) shows where each change belongs and ho
 The auction program, clients, and services share the data formats in the root crate.
 Changes to instruction numbers, payloads, account order, or account layouts change the protocol.
 
+## Set the auction program ID
+
+Set `AMBIENT_AUCTION_PROGRAM_ID` before building or testing the Rust workspace.
+The API decodes the base58 public key at compile time. A missing or invalid key stops the build.
+Use the same value in each downstream build that depends on the API.
+The repository tests and generated clients use the following program ID.
+
+```shell
+export AMBIENT_AUCTION_PROGRAM_ID=Auction111111111111111111111111111111111111
+```
+
 ## Sending Solana transactions
 
 Use `ambient-auction-transaction` directly or through `ambient_auction_client::transaction`.

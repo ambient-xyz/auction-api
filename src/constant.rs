@@ -10,9 +10,13 @@ pub const REPLAY_CLASS_REMOVAL_V1_SEED: &[u8] = b"replay_class_removal_v1";
 pub const BUNDLE_VERIFIER_PAGE_V2_SEED: &[u8] = b"bundle_verifier_page_v2";
 pub const BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED: &[u8] = b"bundle_dispute_verifier_page_v2";
 pub const BUNDLE_VERIFICATION_DISPUTE_V2_SEED: &[u8] = b"bundle_verification_dispute_v2";
+/// Base58 auction program ID used by this build.
+pub const PROGRAM_ID_B58: &str = env!(
+    "AMBIENT_AUCTION_PROGRAM_ID",
+    "AMBIENT_AUCTION_PROGRAM_ID must be set when building ambient-auction-api"
+);
 /// Auction Program ID
-pub const ID: [u8; PUBKEY_BYTES] =
-    five8_const::decode_32_const("Auction111111111111111111111111111111111111");
+pub const ID: [u8; PUBKEY_BYTES] = five8_const::decode_32_const(PROGRAM_ID_B58);
 /// Native verifier registry address used by verifier selection instructions.
 pub const AUCTION_VERIFIERS_SYSVAR_ID: [u8; PUBKEY_BYTES] =
     five8_const::decode_32_const("SysvarAuctionVerifiers111111111111111111111");
