@@ -1,6 +1,12 @@
 /// Implements both `Discriminator` and `TryFrom<&[u8]>` for a given instruction data type.
 macro_rules! impl_instruction_data {
     ($($data:ident => $instr:ident),* $(,)?) => {
+        /// All wire payloads, including layouts that share an instruction number.
+        #[cfg(feature = "idl")]
+        pub const INSTRUCTION_PAYLOADS: &[(AuctionInstruction, &str, usize)] = &[
+            $((AuctionInstruction::$instr, stringify!($data), std::mem::size_of::<$data>())),*
+        ];
+
         $(
             // Discriminator impl
             impl InstructionBytes for $data {

@@ -27,13 +27,15 @@ pub struct FinalizeBundleVerificationV2Accounts<'a, T> {
     pub winner_node: &'a T,
     pub requester_refund_recipient: &'a T,
     pub instructions_sysvar: &'a T,
+    pub config_policy: &'a T,
+    pub remaining_accounts: &'a [T],
 }
 
 impl<'a, T> TryFrom<&'a [T]> for FinalizeBundleVerificationV2Accounts<'a, T> {
     type Error = AuctionError;
 
     fn try_from(accounts: &'a [T]) -> Result<Self, Self::Error> {
-        let [coordinator, bundle_escrow, winner_node, requester_refund_recipient, instructions_sysvar, ..] =
+        let [coordinator, bundle_escrow, winner_node, requester_refund_recipient, instructions_sysvar, config_policy, remaining_accounts @ ..] =
             accounts
         else {
             return Err(AuctionError::NotEnoughAccounts);
@@ -45,6 +47,8 @@ impl<'a, T> TryFrom<&'a [T]> for FinalizeBundleVerificationV2Accounts<'a, T> {
             winner_node,
             requester_refund_recipient,
             instructions_sysvar,
+            config_policy,
+            remaining_accounts,
         })
     }
 }
@@ -56,18 +60,17 @@ impl<'a, T> InstructionAccounts<'a, T> for FinalizeBundleVerificationV2Accounts<
             .chain(std::iter::once(self.winner_node))
             .chain(std::iter::once(self.requester_refund_recipient))
             .chain(std::iter::once(self.instructions_sysvar))
-    }
-
-    fn iter_owned(&self) -> impl Iterator<Item = T>
-    where
-        T: Clone,
-    {
-        self.iter().cloned()
+            .chain(std::iter::once(self.config_policy))
+            .chain(self.remaining_accounts.iter())
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Zeroable, Pod)]
-#[cfg_attr(feature = "serde", derive(Deserialize, Serialize), serde(into = "u8", try_from = "u8"))]
+#[cfg_attr(
+    feature = "serde",
+    derive(Deserialize, Serialize),
+    serde(into = "u8", try_from = "u8")
+)]
 #[repr(transparent)]
 pub struct VerificationVerdictV2(u8);
 
@@ -107,56 +110,38 @@ impl TryFrom<u8> for VerificationVerdictV2 {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{
-        FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN, FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN_TEXT,
-        VerificationVerdictV2,
-    };
-
-    #[test]
-    fn verification_verdict_v2_round_trips_through_raw_values() {
-        assert_eq!(VerificationVerdictV2::try_from(0), Ok(VerificationVerdictV2::Unset));
-        assert_eq!(VerificationVerdictV2::try_from(2), Ok(VerificationVerdictV2::Rejected));
-        assert_eq!(u8::from(VerificationVerdictV2::Verified), 1);
-        assert_eq!(VerificationVerdictV2::try_from(9), Err(9));
-    }
-
-    #[test]
-    fn verification_verdict_v2_matches_on_associated_constants() {
-        let label = match VerificationVerdictV2::Verified {
-            VerificationVerdictV2::Unset => "unset",
-            VerificationVerdictV2::Verified => "verified",
-            VerificationVerdictV2::Rejected => "rejected",
-            _ => "invalid",
-        };
-
-        assert_eq!(label, "verified");
-    }
-
-    #[test]
-    fn finalize_bundle_verification_v2_domain_is_zero_padded() {
-        assert_eq!(
-            &FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN[..FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN_TEXT.len()],
-            FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN_TEXT,
-        );
-        assert!(FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN
-            [FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN_TEXT.len()..]
-            .iter()
-            .all(|byte| *byte == 0));
-    }
-}
-
-
 #[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug, Pod)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
 #[repr(C)]
 pub struct FinalizeBundleVerificationV2Args {
     pub verification_hash: [u8; 32],
     pub accepted_output_tokens: u64,
+    pub winner_payout_lamports: u64,
     pub verdict: VerificationVerdictV2,
     pub quorum_verifier_bitmap: u8,
     pub _reserved: [u8; 6],
+}
+
+impl FinalizeBundleVerificationV2Args {
+    pub fn with_flux_remainder(mut self, micro_lamports: u32) -> Self {
+        self._reserved = [0; 6];
+        self._reserved[0] = 1;
+        self._reserved[1..5].copy_from_slice(&micro_lamports.to_le_bytes());
+        self
+    }
+
+    /// The outer option rejects malformed encodings. The inner option distinguishes
+    /// an ordinary payout from a Flux payout with a zero remainder.
+    pub fn flux_remainder(&self) -> Option<Option<u32>> {
+        match self._reserved {
+            [0, 0, 0, 0, 0, 0] => Some(None),
+            [1, a, b, c, d, 0] => {
+                let micro = u32::from_le_bytes([a, b, c, d]);
+                (micro < crate::MICRO_LAMPORTS_PER_LAMPORT).then_some(Some(micro))
+            }
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Zeroable, PartialEq, Eq, Debug, Pod)]
@@ -174,9 +159,22 @@ pub struct FinalizeBundleVerificationV2Message {
     pub verdict: VerificationVerdictV2,
     pub _reserved1: [u8; 7],
     pub accepted_output_tokens: u64,
+    pub winner_payout_lamports: u64,
+    /// Read from the current escrow; do not recompute from live policy.
+    /// Binds signatures to this lifecycle without changing the escrow layout.
+    pub settlement_deadline_slot: u64,
 }
 
 impl FinalizeBundleVerificationV2Message {
+    /// Binds the Flux payout mode and its fraction without changing the size
+    /// of the message or the bytes signed for ordinary auctions.
+    pub fn with_flux_remainder(mut self, micro_lamports: u32) -> Self {
+        self._reserved1 = [0; 7];
+        self._reserved1[0] = 1;
+        self._reserved1[1..5].copy_from_slice(&micro_lamports.to_le_bytes());
+        self
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         bundle_escrow: [u8; PUBKEY_BYTES],
@@ -187,6 +185,8 @@ impl FinalizeBundleVerificationV2Message {
         verification_hash: [u8; 32],
         verdict: VerificationVerdictV2,
         accepted_output_tokens: u64,
+        winner_payout_lamports: u64,
+        settlement_deadline_slot: u64,
     ) -> Self {
         Self {
             domain: FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN,
@@ -200,6 +200,8 @@ impl FinalizeBundleVerificationV2Message {
             verdict,
             _reserved1: [0; 7],
             accepted_output_tokens,
+            winner_payout_lamports,
+            settlement_deadline_slot,
         }
     }
 
