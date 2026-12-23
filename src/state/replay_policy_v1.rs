@@ -65,6 +65,22 @@ impl ReplayFaultKind {
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == name)
     }
+
+    pub const fn bit(self) -> u16 {
+        match self {
+            Self::Mismatch => 1 << 0,
+            Self::IoMismatch => 1 << 1,
+            Self::InvalidOpening => 1 << 2,
+            Self::ClassMismatch => 1 << 3,
+            Self::UnsupportedPreemption => 1 << 4,
+            Self::MissingOpening => 1 << 5,
+            Self::DigestDisagrees => 1 << 6,
+            Self::CanaryPassed => 1 << 7,
+            Self::FalseFlag => 1 << 8,
+            Self::OutcomeDisagrees => 1 << 9,
+            Self::BadReveal => 1 << 10,
+        }
+    }
 }
 
 /// Exact-replay terms. In these 96 bytes, word 0 is the class, word 1 the lane and hold, word 2 the penalties.
@@ -104,16 +120,32 @@ impl ReplayPolicyV1 {
     }
 
     pub fn forfeits(&self, kind: ReplayFaultKind) -> bool {
-        self.forfeit_mask & (1 << kind as u16) != 0
+        self.forfeit_mask & kind.bit() != 0
     }
 
     pub fn suspension_hours(&self, kind: ReplayFaultKind) -> u16 {
-        self.suspension_hours[kind as usize]
+        let [mismatch, io_mismatch, invalid_opening, class_mismatch, unsupported_preemption, missing_opening, digest_disagrees, canary_passed, false_flag, outcome_disagrees, bad_reveal, ..] =
+            self.suspension_hours;
+        match kind {
+            ReplayFaultKind::Mismatch => mismatch,
+            ReplayFaultKind::IoMismatch => io_mismatch,
+            ReplayFaultKind::InvalidOpening => invalid_opening,
+            ReplayFaultKind::ClassMismatch => class_mismatch,
+            ReplayFaultKind::UnsupportedPreemption => unsupported_preemption,
+            ReplayFaultKind::MissingOpening => missing_opening,
+            ReplayFaultKind::DigestDisagrees => digest_disagrees,
+            ReplayFaultKind::CanaryPassed => canary_passed,
+            ReplayFaultKind::FalseFlag => false_flag,
+            ReplayFaultKind::OutcomeDisagrees => outcome_disagrees,
+            ReplayFaultKind::BadReveal => bad_reveal,
+        }
     }
 
     /// Structural rules. Rules that relate the hold to other policy terms are checked with the whole policy, by the
     /// program.
     pub fn validate(&self) -> bool {
+        const KNOWN_KINDS_MASK: u32 = (1u32 << ReplayFaultKind::COUNT) - 1;
+
         if self.version == 0 {
             return *self == Self::default();
         }
@@ -121,7 +153,6 @@ impl ReplayPolicyV1 {
             .into_iter()
             .filter(|tier| *tier != RequestTier::Small)
             .fold(0u8, |mask, tier| mask | tier_bit(tier));
-        let known_kinds = (1u32 << ReplayFaultKind::COUNT) - 1;
         self.version == REPLAY_POLICY_V1_VERSION
             && self.class_id != [0; 32]
             && self.tier_mask != 0
@@ -131,16 +162,23 @@ impl ReplayPolicyV1 {
             && self.hold_slots != 0
             && self.hold_slots <= u64::from(u32::MAX)
             && self._reserved1 == [0; 16]
-            && u32::from(self.forfeit_mask) & !known_kinds == 0
-            && self.suspension_hours[ReplayFaultKind::COUNT..]
-                .iter()
-                .all(|hours| *hours == 0)
+            && u32::from(self.forfeit_mask) & !KNOWN_KINDS_MASK == 0
+            && self
+                .suspension_hours
+                .get(ReplayFaultKind::COUNT..)
+                .is_some_and(|rest| rest.iter().all(|hours| *hours == 0))
     }
 }
 
 /// The tier's bit in [`ReplayPolicyV1::tier_mask`].
-pub fn tier_bit(tier: RequestTier) -> u8 {
-    1u8 << u64::from(tier)
+pub const fn tier_bit(tier: RequestTier) -> u8 {
+    match tier {
+        RequestTier::Eco => 1 << 0,
+        RequestTier::Standard => 1 << 1,
+        RequestTier::Pro => 1 << 2,
+        RequestTier::Small => 1 << 3,
+        RequestTier::Large => 1 << 4,
+    }
 }
 
 impl ConfigPolicyV2 {

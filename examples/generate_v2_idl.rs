@@ -7,7 +7,7 @@ use ambient_auction_api::{
 };
 use serde_json::{json, Map, Value};
 use shank_idl::{extract_idl, ParseIdlOpts};
-use std::{collections::BTreeMap, env, fs, path::PathBuf};
+use std::{collections::BTreeMap, env, error::Error, fs, path::PathBuf};
 
 fn account_layouts() -> Map<String, Value> {
     use AccountLayoutVersion::{V1, V2, V3, V4};
@@ -49,7 +49,7 @@ fn account_layouts() -> Map<String, Value> {
             layouts.insert(
                 name.into(),
                 json!({
-                    "pda": pda, "size": size, "header": [discriminator as u8, version as u8],
+                    "pda": pda, "size": size, "header": [discriminator.to_u8(), version.to_u8()],
                 }),
             );
         }
@@ -83,49 +83,59 @@ fn account_layouts() -> Map<String, Value> {
     layouts
 }
 
-fn main() {
+fn main() -> Result<(), Box<dyn Error>> {
     let output = env::args_os()
         .nth(1)
         .map(PathBuf::from)
-        .expect("usage: generate_v2_idl <output.json>");
+        .ok_or("usage: generate_v2_idl <output.json>")?;
     let idl = extract_idl(
         "src/lib.rs",
         ParseIdlOpts {
             program_address_override: Some(PROGRAM_ID.to_owned()),
             ..ParseIdlOpts::default()
         },
-    )
-    .expect("extract Shank IDL")
-    .expect("crate contains an IDL");
-    let mut value = serde_json::to_value(idl).expect("serialize Shank IDL");
-    value["metadata"]["accountLayouts"] = account_layouts().into();
+    )?
+    .ok_or("crate contains no Shank IDL")?;
+    let mut value = serde_json::to_value(idl)?;
+    let root = value
+        .as_object_mut()
+        .ok_or("serialized Shank IDL must be a JSON object")?;
+    let metadata_entry = root
+        .entry("metadata".to_owned())
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Some(metadata) = metadata_entry.as_object_mut() {
+        metadata.insert("accountLayouts".to_owned(), account_layouts().into());
+    }
     macro_rules! seed {
         ($name:ident) => {{
-            let seed = std::str::from_utf8(ambient_auction_api::$name).expect("UTF-8 PDA seed");
+            let seed = std::str::from_utf8(ambient_auction_api::$name)?;
             json!({"name": stringify!($name), "type": "string", "value": json!(seed).to_string()})
         }};
     }
-    value["constants"] = json!([
-        {"name": "MAX_VERIFIERS_PER_AUCTION", "type": "u64", "value": MAX_VERIFIERS_PER_AUCTION.to_string()},
-        {"name": "MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES", "type": "u64", "value": MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES.to_string()},
-        seed!(CONFIG_SEED),
-        seed!(CONFIG_POLICY_V2_SEED),
-        seed!(BUNDLE_ESCROW_V2_SEED),
-        seed!(BUNDLE_VERIFIER_PAGE_V2_SEED),
-        seed!(BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED),
-        seed!(BUNDLE_VERIFICATION_DISPUTE_V2_SEED),
-        seed!(MINER_FLUX_BALANCE_SEED),
-        seed!(REPLAY_ANCHOR_V1_SEED),
-        seed!(REPLAY_CLASS_REMOVAL_V1_SEED),
-        {"name": "LAMPORTS_PER_AMB", "type": "u64", "value": LAMPORTS_PER_AMB.to_string()},
-        {"name": "MICRO_LAMPORTS_PER_LAMPORT", "type": "u32", "value": MICRO_LAMPORTS_PER_LAMPORT.to_string()},
-    ]);
+    root.insert(
+        "constants".to_owned(),
+        json!([
+            {"name": "MAX_VERIFIERS_PER_AUCTION", "type": "u64", "value": MAX_VERIFIERS_PER_AUCTION.to_string()},
+            {"name": "MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES", "type": "u64", "value": MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES.to_string()},
+            seed!(CONFIG_SEED),
+            seed!(CONFIG_POLICY_V2_SEED),
+            seed!(BUNDLE_ESCROW_V2_SEED),
+            seed!(BUNDLE_VERIFIER_PAGE_V2_SEED),
+            seed!(BUNDLE_DISPUTE_VERIFIER_PAGE_V2_SEED),
+            seed!(BUNDLE_VERIFICATION_DISPUTE_V2_SEED),
+            seed!(MINER_FLUX_BALANCE_SEED),
+            seed!(REPLAY_ANCHOR_V1_SEED),
+            seed!(REPLAY_CLASS_REMOVAL_V1_SEED),
+            {"name": "LAMPORTS_PER_AMB", "type": "u64", "value": LAMPORTS_PER_AMB.to_string()},
+            {"name": "MICRO_LAMPORTS_PER_LAMPORT", "type": "u32", "value": MICRO_LAMPORTS_PER_LAMPORT.to_string()},
+        ]),
+    );
     // Each group uses consecutive codes, with a gap between groups.
     let error_groups = [
         AuctionError::Unknown,
         AuctionError::PostconditionStatusTransition,
     ];
-    value["errors"] = error_groups
+    let errors: Value = error_groups
         .into_iter()
         .flat_map(|first| (first.code()..).map_while(|code| AuctionError::try_from_code(code).ok()))
         .map(|error| {
@@ -136,6 +146,7 @@ fn main() {
             })
         })
         .collect();
+    root.insert("errors".to_owned(), errors);
 
     let mut alternates = BTreeMap::<_, Vec<_>>::new();
     for &(instruction, payload, _) in ambient_auction_api::INSTRUCTION_PAYLOADS {
@@ -144,11 +155,15 @@ fn main() {
             alternates.entry(name).or_default().push(payload);
         }
     }
-    value["metadata"]["alternateArguments"] = json!(alternates);
+    if let Some(metadata) = root.get_mut("metadata").and_then(Value::as_object_mut) {
+        metadata.insert("alternateArguments".to_owned(), json!(alternates));
+    }
 
     if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent).expect("create IDL output directory");
+        fs::create_dir_all(parent)?;
     }
-    let json = serde_json::to_string_pretty(&value).expect("format Shank IDL") + "\n";
-    fs::write(output, json).expect("write Shank IDL");
+    let mut json = serde_json::to_string_pretty(&value)?;
+    json.push('\n');
+    fs::write(output, json)?;
+    Ok(())
 }

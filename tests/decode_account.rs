@@ -1,4 +1,13 @@
 #![cfg(feature = "decoder")]
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::as_conversions,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::wildcard_enum_match_arm
+)]
 
 use ambient_auction_api::{
     AccountLayoutVersion, BundleEscrowV2, BundleVerificationDisputeV2, BundleVerifierPageV2,

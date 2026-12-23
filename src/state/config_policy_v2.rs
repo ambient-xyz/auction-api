@@ -327,16 +327,23 @@ impl Default for ConfigPolicyV2 {
 
 impl ConfigPolicyV2 {
     pub fn paid_dispute_bond_bps(&self) -> u16 {
-        u16::from_le_bytes([self._reserved1[0], self._reserved1[1]])
+        let [b0, b1, ..] = self._reserved1;
+        u16::from_le_bytes([b0, b1])
     }
 
     pub fn set_paid_dispute_bond_bps(&mut self, bps: u16) {
-        self._reserved1[..2].copy_from_slice(&bps.to_le_bytes());
+        let [b0, b1] = bps.to_le_bytes();
+        let [dst0, dst1, ..] = &mut self._reserved1;
+        *dst0 = b0;
+        *dst1 = b1;
     }
 
     pub const LEN: usize = std::mem::size_of::<ConfigPolicyV2>();
 
     pub fn production_default() -> Self {
+        const MAX_VERIFIERS_PER_AUCTION_U8: u8 = 3;
+        const _: () = assert!(MAX_VERIFIERS_PER_AUCTION == 3);
+
         Self {
             bump: 0,
             minimum_bundle_auction_pairs: 2,
@@ -344,7 +351,7 @@ impl ConfigPolicyV2 {
             max_auction_credits_per_update: PRODUCTION_MAX_AUCTION_CREDITS_PER_UPDATE,
             admin_authorities: [Pubkey::default(); CONFIG_POLICY_V2_ADMIN_CAPACITY],
             service_authorities: [Pubkey::default(); CONFIG_POLICY_V2_SERVICE_CAPACITY],
-            v2_verifiers_per_auction: MAX_VERIFIERS_PER_AUCTION as u8,
+            v2_verifiers_per_auction: MAX_VERIFIERS_PER_AUCTION_U8,
             v2_verifier_quorum: PRODUCTION_V2_VERIFIER_QUORUM,
             _reserved1: [0; 6],
             tier_configs: [
@@ -365,20 +372,21 @@ impl ConfigPolicyV2 {
             small_credit_slash_sequence: 0,
             _reserved_small_credit_slash_sequence: [0; 24],
             reserved_words: [[0; 32]; CONFIG_POLICY_V2_TYPED_RESERVED_WORDS],
-            v2_account_layout_version: AccountLayoutVersion::V4 as u8,
+            v2_account_layout_version: AccountLayoutVersion::V4.to_u8(),
             _reserved2: [0; CONFIG_POLICY_V2_TYPED_RESERVED_LAYOUT_PADDING_BYTES],
             reserved_tail: [0; CONFIG_POLICY_V2_TYPED_RESERVED_TAIL_BYTES],
         }
     }
 
     pub fn tier_config(&self, tier: RequestTier) -> &RequestTierConfigV2 {
-        &self.tier_configs[match tier {
-            RequestTier::Eco => 0,
-            RequestTier::Small => 1,
-            RequestTier::Standard => 2,
-            RequestTier::Pro => 3,
-            RequestTier::Large => 4,
-        }]
+        let [eco, small, standard, pro, large] = &self.tier_configs;
+        match tier {
+            RequestTier::Eco => eco,
+            RequestTier::Small => small,
+            RequestTier::Standard => standard,
+            RequestTier::Pro => pro,
+            RequestTier::Large => large,
+        }
     }
 
     pub fn configured_v2_account_layout_version(&self) -> Result<AccountLayoutVersion, u8> {
@@ -473,6 +481,10 @@ impl ConfigPolicyV2 {
             return Err(AuctionError::InvalidVerifierQuorum);
         }
 
+        if ConfigPolicyV2Flags::from_bits(self.policy_flags.bits()).is_none() {
+            return Err(AuctionError::InvalidConfigPolicyV2Args);
+        }
+
         if !self.small_credit_settings_word_is_canonical()
             || !self.small_credit_settings().validate()
             || !self.small_credit_slash_sequence_word_is_canonical()
@@ -517,6 +529,10 @@ impl ConfigPolicyV2 {
             return Err(AuctionError::InvalidTierConfig);
         }
         if self.paid_dispute_bond_bps() > MAX_PAID_DISPUTE_BOND_BPS {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        let [_, _, r2, r3, r4, r5] = self._reserved1;
+        if [r2, r3, r4, r5] != [0; 4] {
             return Err(AuctionError::InvalidTierConfig);
         }
         let dispute_timeline = dispute_window

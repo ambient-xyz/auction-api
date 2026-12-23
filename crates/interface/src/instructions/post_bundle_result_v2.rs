@@ -78,7 +78,7 @@ impl<'a> TryFrom<(&'a [AccountInfo], &'a [u8])> for PostBundleResultV2Instructio
         let escrow = ambient_auction_api::BundleEscrowV2::from_bytes(&escrow_data)
             .ok_or(ProgramError::InvalidAccountData)?;
         let (data, input_tokens) =
-            if escrow.reward_tier == ambient_auction_api::RequestTier::Small as u64 {
+            if escrow.reward_tier == u64::from(ambient_auction_api::RequestTier::Small) {
                 let args = PostBundleResultV3Args::try_from(data)
                     .map_err(|_| ProgramError::InvalidInstructionData)?;
                 (args.post, Some(args.input_tokens))

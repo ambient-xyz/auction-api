@@ -1,3 +1,13 @@
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::as_conversions,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::wildcard_enum_match_arm
+)]
+
 use ambient_auction_api::*;
 use bytemuck::Zeroable;
 
@@ -174,4 +184,150 @@ fn pre_replay_dispute_round_preserves_original_offsets() {
         &bytemuck::bytes_of(&lifecycle)[2..8],
         &[5, 3, 2, 1, 0xAA, 0xBB]
     );
+}
+
+#[test]
+fn paid_dispute_bond_rejects_corrupt_flux_award_fields() {
+    assert!(FluxEscrowAward::default().is_valid());
+    assert!(FluxEscrowAward {
+        lamports: 123,
+        micro_lamports: MICRO_LAMPORTS_PER_LAMPORT - 1,
+        has_flux_pricing: 1,
+        claimed: 0,
+        _reserved: [0; 2],
+    }
+    .is_valid());
+    assert!(FluxEscrowAward {
+        lamports: 123,
+        micro_lamports: 0,
+        has_flux_pricing: 1,
+        claimed: 1,
+        _reserved: [0; 2],
+    }
+    .is_valid());
+
+    let mut bytes = vec![0u8; BundleEscrowV2::LEN_V4];
+    let mut raw = BundleEscrowV2 {
+        winner_payout_lamports: 10_000,
+        ..BundleEscrowV2::default()
+    };
+    raw.set_paid_dispute_bond_bps(100);
+    assert!(raw.write_bytes_with_layout(&mut bytes, AccountLayoutVersion::V4));
+
+    for (label, corrupt_award) in [
+        (
+            "non-Flux with nonzero lamports",
+            FluxEscrowAward {
+                lamports: 50,
+                micro_lamports: 0,
+                has_flux_pricing: 0,
+                claimed: 0,
+                _reserved: [0; 2],
+            },
+        ),
+        (
+            "non-Flux with nonzero micro_lamports",
+            FluxEscrowAward {
+                lamports: 0,
+                micro_lamports: 1,
+                has_flux_pricing: 0,
+                claimed: 0,
+                _reserved: [0; 2],
+            },
+        ),
+        (
+            "non-Flux with nonzero claimed",
+            FluxEscrowAward {
+                lamports: 0,
+                micro_lamports: 0,
+                has_flux_pricing: 0,
+                claimed: 1,
+                _reserved: [0; 2],
+            },
+        ),
+        (
+            "has_flux_pricing > 1",
+            FluxEscrowAward {
+                lamports: 50,
+                micro_lamports: 0,
+                has_flux_pricing: 2,
+                claimed: 0,
+                _reserved: [0; 2],
+            },
+        ),
+        (
+            "Flux with claimed > 1",
+            FluxEscrowAward {
+                lamports: 50,
+                micro_lamports: 0,
+                has_flux_pricing: 1,
+                claimed: 2,
+                _reserved: [0; 2],
+            },
+        ),
+        (
+            "Flux with micro_lamports >= MICRO_LAMPORTS_PER_LAMPORT",
+            FluxEscrowAward {
+                lamports: 50,
+                micro_lamports: MICRO_LAMPORTS_PER_LAMPORT,
+                has_flux_pricing: 1,
+                claimed: 0,
+                _reserved: [0; 2],
+            },
+        ),
+    ] {
+        assert!(
+            !corrupt_award.is_valid(),
+            "{label}: FluxEscrowAward::is_valid must reject corrupt award"
+        );
+        let mut escrow = BundleEscrowV2::from_bytes_mut(&mut bytes).unwrap();
+        *escrow.flux_award_mut().unwrap() = corrupt_award;
+        assert_eq!(
+            escrow.paid_dispute_bond_lamports(19),
+            None,
+            "{label}: paid_dispute_bond_lamports must reject corrupt FluxEscrowAward"
+        );
+    }
+}
+
+#[test]
+fn dispute_round_advance_does_not_wrap_u32_max_to_zero() {
+    let mut lifecycle = BundleEscrowLifecycleV4Data::default();
+    lifecycle.set_replay_lane_enabled(true);
+    assert_eq!(lifecycle.try_advance_replay_dispute_round(), Some(1));
+    assert_eq!(lifecycle.replay_dispute_round(), 1);
+    assert!(lifecycle.replay_lane_enabled());
+
+    lifecycle.set_replay_dispute_round(u32::MAX);
+    assert_eq!(lifecycle.try_advance_replay_dispute_round(), None);
+    assert_eq!(lifecycle.replay_dispute_round(), u32::MAX);
+    assert!(lifecycle.replay_lane_enabled());
+
+    lifecycle.advance_replay_dispute_round();
+    assert_eq!(
+        lifecycle.replay_dispute_round(),
+        u32::MAX,
+        "advance_replay_dispute_round must not wrap u32::MAX to 0"
+    );
+    assert!(lifecycle.replay_lane_enabled());
+
+    let mut pre_replay = BundleEscrowLifecycleV4Data::default();
+    bytemuck::bytes_of_mut(&mut pre_replay)[6] = 0xAA;
+    bytemuck::bytes_of_mut(&mut pre_replay)[7] = 0xBB;
+    assert_eq!(pre_replay.try_advance_pre_replay_dispute_round(), Some(1));
+    assert_eq!(pre_replay.pre_replay_dispute_round(), 1);
+    assert_eq!(&bytemuck::bytes_of(&pre_replay)[6..8], &[0xAA, 0xBB]);
+
+    pre_replay.set_pre_replay_dispute_round(u32::MAX);
+    assert_eq!(pre_replay.try_advance_pre_replay_dispute_round(), None);
+    assert_eq!(pre_replay.pre_replay_dispute_round(), u32::MAX);
+    assert_eq!(&bytemuck::bytes_of(&pre_replay)[6..8], &[0xAA, 0xBB]);
+
+    pre_replay.advance_pre_replay_dispute_round();
+    assert_eq!(
+        pre_replay.pre_replay_dispute_round(),
+        u32::MAX,
+        "advance_pre_replay_dispute_round must not wrap u32::MAX to 0"
+    );
+    assert_eq!(&bytemuck::bytes_of(&pre_replay)[6..8], &[0xAA, 0xBB]);
 }

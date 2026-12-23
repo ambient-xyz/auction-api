@@ -1,3 +1,13 @@
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::as_conversions,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::wildcard_enum_match_arm
+)]
+
 mod support;
 
 use ambient_auction_api::{error::AuctionError, *};
@@ -117,6 +127,14 @@ fn escrow() -> Account {
         .unwrap()
         .expected_page_count = 1;
     account
+}
+
+fn readonly_escrow() -> Account {
+    Account {
+        writable: false,
+        executable_error: None,
+        ..escrow()
+    }
 }
 
 fn page() -> Account {
@@ -411,7 +429,7 @@ fn case(instruction: AuctionInstruction) -> Option<Case> {
             AuthorizeBundleDisputeEvidenceV4Args,
             vec![
                 Account::default().signed(),
-                owned(),
+                readonly_escrow(),
                 owned()
                     .writable()
                     .non_executable(ProgramError::InvalidArgument),
@@ -1192,6 +1210,111 @@ fn validate_initialized_dispute_account_rejects_non_auction_owner() {
             Err(ProgramError::InvalidAccountOwner)
         );
     });
+}
+
+#[test]
+fn dispute_validators_reject_tampered_zero_bump_on_initialized_account() {
+    let escrow_key = [88; 32];
+    let (dispute_key, expected_bump) = dispute_pda(escrow_key, 0);
+    assert_ne!(
+        expected_bump, 0,
+        "test fixture requires nonzero canonical bump"
+    );
+
+    let mut dispute = dispute_for(escrow_key, 0);
+    BundleVerificationDisputeV2::from_bytes_mut(&mut dispute.data)
+        .unwrap()
+        .bump = 0;
+
+    with_accounts(std::slice::from_ref(&dispute), |accounts| {
+        assert_eq!(
+            ambient_auction_interface::pda::validate_initialized_dispute_account(
+                &accounts[0],
+                Some(&escrow_key),
+            ),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            ambient_auction_interface::pda::validate_bundle_verification_dispute_v2_pda(
+                &escrow_key,
+                &accounts[0],
+                0,
+            ),
+            Err(ProgramError::InvalidSeeds)
+        );
+    });
+
+    // Uninitialized System-owned disputes still fall back to `find_program_address`.
+    let uninitialized = Account {
+        key: dispute_key,
+        owner: [0; 32],
+        ..Account::default()
+    };
+    with_accounts(std::slice::from_ref(&uninitialized), |accounts| {
+        assert_eq!(
+            ambient_auction_interface::pda::validate_bundle_verification_dispute_v2_pda(
+                &escrow_key,
+                &accounts[0],
+                0,
+            ),
+            Ok(expected_bump)
+        );
+    });
+
+    // Truncated ConfigPolicyV2 data fails cleanly without indexing panics.
+    let mut short_policy = policy();
+    short_policy.data.truncate(4);
+    with_accounts(std::slice::from_ref(&short_policy), |accounts| {
+        assert_eq!(
+            ambient_auction_interface::pda::validate_config_policy_v2(&accounts[0]),
+            Err(ProgramError::Custom(
+                AuctionError::InvalidConfigPolicyV2Data.code()
+            ))
+        );
+    });
+}
+
+#[test]
+fn small_v3_set_config_policy_rejects_paid_dispute_bond_rate_and_authorize_validates_escrow() {
+    let mut set = case(AuctionInstruction::SetConfigPolicyV2).unwrap();
+    let mut args = SetConfigPolicySmallV3Args::zeroed();
+    args.patch_kind = ConfigPolicyV2PatchKind::PAID_DISPUTE_BOND_RATE;
+    set.data = bytemuck::bytes_of(&args).to_vec();
+    assert_eq!(
+        set.parse(),
+        Err(ProgramError::InvalidInstructionData),
+        "SetConfigPolicySmallV3Args must reject PAID_DISPUTE_BOND_RATE"
+    );
+
+    let mut auth = case(AuctionInstruction::AuthorizeBundleDisputeEvidenceV4).unwrap();
+    auth.assert_valid();
+    let mut bad_escrow = escrow().data;
+    BundleEscrowV2::from_bytes_mut(&mut bad_escrow)
+        .unwrap()
+        .reward_tier = RequestTier::Small as u64;
+    auth.accounts[1].data = bad_escrow;
+    assert_eq!(
+        auth.parse(),
+        Err(ProgramError::Custom(
+            AuctionError::InvalidBundleEscrowV2State.code()
+        )),
+        "AuthorizeBundleDisputeEvidenceV4 must validate Small-tier/mint consistency on bundle_escrow"
+    );
+
+    let mut bad_pages = escrow().data;
+    BundleEscrowV2::from_bytes_mut(&mut bad_pages)
+        .unwrap()
+        .lifecycle_mut()
+        .unwrap()
+        .expected_page_count = 0;
+    auth.accounts[1].data = bad_pages;
+    assert_eq!(
+        auth.parse(),
+        Err(ProgramError::Custom(
+            AuctionError::InvalidVerifierPageV2Input.code()
+        )),
+        "AuthorizeBundleDisputeEvidenceV4 must validate expected_page_count on bundle_escrow"
+    );
 }
 
 #[test]

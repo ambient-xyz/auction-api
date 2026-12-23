@@ -136,11 +136,15 @@ impl SetConfigPolicyV2Args {
     }
 
     pub fn paid_dispute_bond_bps(&self) -> u16 {
-        u16::from_le_bytes([self._reserved0[1], self._reserved0[2]])
+        let [_, b0, b1] = self._reserved0;
+        u16::from_le_bytes([b0, b1])
     }
 
     pub fn set_paid_dispute_bond_bps(&mut self, bps: u16) {
-        self._reserved0[1..].copy_from_slice(&bps.to_le_bytes());
+        let [b0, b1] = bps.to_le_bytes();
+        let [_, dst0, dst1] = &mut self._reserved0;
+        *dst0 = b0;
+        *dst1 = b1;
     }
 }
 

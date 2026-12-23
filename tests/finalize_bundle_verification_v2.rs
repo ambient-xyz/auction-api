@@ -1,3 +1,13 @@
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::as_conversions,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::wildcard_enum_match_arm
+)]
+
 use ambient_auction_api::{
     FinalizeBundleVerificationV2Message, VerificationVerdictV2,
     FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN,

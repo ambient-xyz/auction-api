@@ -1,6 +1,9 @@
 use crate::{error::AuctionError, InstructionAccounts, MAX_BUNDLE_VERIFIER_PAGES};
 use bytemuck::{Pod, Zeroable};
 
+const MAX_PAGES: usize = 3;
+const _: () = assert!(MAX_BUNDLE_VERIFIER_PAGES == 3);
+
 #[derive(Clone, Debug)]
 pub struct AuthorizeBundleDisputeEvidenceV4Accounts<'a, T> {
     pub submitter: &'a T,
@@ -43,7 +46,7 @@ impl<'a, T> InstructionAccounts<'a, T> for AuthorizeBundleDisputeEvidenceV4Accou
 #[repr(C)]
 pub struct AuthorizeBundleDisputeEvidenceV4Args {
     pub verification_hash: [u8; 32],
-    pub page_hashes: [[u8; 32]; MAX_BUNDLE_VERIFIER_PAGES as usize],
+    pub page_hashes: [[u8; 32]; MAX_PAGES],
     pub quorum_verifier_bitmap: u8,
     pub _reserved: [u8; 7],
 }
@@ -59,7 +62,7 @@ pub struct BundleDisputeEvidenceV4Message {
     pub verification_hash: [u8; 32],
     pub page_count: u8,
     pub _reserved: [u8; 7],
-    pub page_hashes: [[u8; 32]; MAX_BUNDLE_VERIFIER_PAGES as usize],
+    pub page_hashes: [[u8; 32]; MAX_PAGES],
 }
 
 impl BundleDisputeEvidenceV4Message {
@@ -69,7 +72,7 @@ impl BundleDisputeEvidenceV4Message {
         replacement_deadline_slot: u64,
         page_count: u8,
         verification_hash: [u8; 32],
-        page_hashes: [[u8; 32]; MAX_BUNDLE_VERIFIER_PAGES as usize],
+        page_hashes: [[u8; 32]; MAX_PAGES],
     ) -> Self {
         Self {
             domain: *b"ambient.dispute.pages.v1\0\0\0\0\0\0\0\0",

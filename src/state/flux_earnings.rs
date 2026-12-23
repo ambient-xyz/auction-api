@@ -17,12 +17,26 @@ pub struct FluxPagePricing {
 
 impl FluxPagePricing {
     pub fn is_flux(&self, index: usize) -> bool {
-        index < self.micro_lamports.len() && self.job_bitmap & (1 << index) != 0
+        if index >= self.micro_lamports.len() {
+            return false;
+        }
+        let Ok(shift) = u32::try_from(index) else {
+            return false;
+        };
+        let Some(bit) = 1u8.checked_shl(shift) else {
+            return false;
+        };
+        self.job_bitmap & bit != 0
     }
 
     pub fn is_valid(&self, entry_count: usize) -> bool {
-        entry_count <= self.micro_lamports.len()
-            && self.job_bitmap >> entry_count == 0
+        if entry_count > self.micro_lamports.len() {
+            return false;
+        }
+        let Ok(shift) = u32::try_from(entry_count) else {
+            return false;
+        };
+        self.job_bitmap.checked_shr(shift) == Some(0)
             && self._reserved == [0; 7]
             && self.micro_lamports.iter().enumerate().all(|(i, &micro)| {
                 micro < MICRO_LAMPORTS_PER_LAMPORT && (micro == 0 || self.is_flux(i))
@@ -40,6 +54,17 @@ pub struct FluxEscrowAward {
     pub has_flux_pricing: u8,
     pub claimed: u8,
     pub _reserved: [u8; 2],
+}
+
+impl FluxEscrowAward {
+    /// Checks structural invariants for a stored Flux escrow award.
+    pub const fn is_valid(&self) -> bool {
+        self.has_flux_pricing <= 1
+            && self.claimed <= 1
+            && self.micro_lamports < MICRO_LAMPORTS_PER_LAMPORT
+            && (self.has_flux_pricing != 0
+                || (self.lamports == 0 && self.micro_lamports == 0 && self.claimed == 0))
+    }
 }
 
 /// Native Flux earnings that belong to the miner identified by the account address.
@@ -81,19 +106,25 @@ impl MinerFluxBalance {
     }
 
     pub fn credit(&self, lamports: u64, micro_lamports: u32) -> Option<Self> {
+        const LAMPORTS_PER_AMB_U128: u128 = 1_000_000_000;
+        const _: () = assert!(LAMPORTS_PER_AMB == 1_000_000_000);
+
         if !self.normalized() || micro_lamports >= MICRO_LAMPORTS_PER_LAMPORT {
             return None;
         }
-        let micro = self.micro_lamports + micro_lamports;
+        let micro = self.micro_lamports.checked_add(micro_lamports)?;
+        let carry_lamports = micro.checked_div(MICRO_LAMPORTS_PER_LAMPORT)?;
+        let remainder_micro = micro.checked_rem(MICRO_LAMPORTS_PER_LAMPORT)?;
         // Each operand fits u64. The sum and both carries fit u128.
         let whole = u128::from(self.lamports)
-            + u128::from(lamports)
-            + u128::from(micro / MICRO_LAMPORTS_PER_LAMPORT);
-        let amb = u64::try_from(whole / u128::from(LAMPORTS_PER_AMB)).ok()?;
+            .checked_add(u128::from(lamports))?
+            .checked_add(u128::from(carry_lamports))?;
+        let amb = u64::try_from(whole.checked_div(LAMPORTS_PER_AMB_U128)?).ok()?;
+        let whole_rem = whole.checked_rem(LAMPORTS_PER_AMB_U128)?;
         Some(Self {
             amb: self.amb.checked_add(amb)?,
-            lamports: u32::try_from(whole % u128::from(LAMPORTS_PER_AMB)).ok()?,
-            micro_lamports: micro % MICRO_LAMPORTS_PER_LAMPORT,
+            lamports: u32::try_from(whole_rem).ok()?,
+            micro_lamports: remainder_micro,
             ..*self
         })
     }

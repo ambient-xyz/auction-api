@@ -18,9 +18,7 @@ impl<'a> TryFrom<&'a [AccountInfo]> for AuthorizeBundleDisputeEvidenceV4Instruct
         if !accounts.submitter.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
         }
-        if !accounts.bundle_escrow.is_owned_by(&ambient_auction_api::ID) {
-            return Err(ProgramError::InvalidAccountOwner);
-        }
+        super::validate_readonly_current_bundle_escrow(accounts.bundle_escrow)?;
         super::validate_mutable_auction_state_account(accounts.bundle_verification_dispute)?;
         crate::pda::validate_initialized_dispute_account(
             accounts.bundle_verification_dispute,

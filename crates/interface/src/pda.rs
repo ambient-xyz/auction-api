@@ -70,9 +70,12 @@ pub fn validate_config_policy_v2(config_policy: &AccountInfo) -> Result<u8, Prog
     if config_policy.is_owned_by(&ID) {
         let data = config_policy.try_borrow_data()?;
         if data.len() == ConfigPolicyV2::LEN {
-            let bump_u64 = u64::from_le_bytes([
-                data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7],
-            ]);
+            let Some((bump_bytes, _)) = data.split_first_chunk::<8>() else {
+                return Err(ProgramError::Custom(
+                    AuctionError::InvalidConfigPolicyV2Data.code(),
+                ));
+            };
+            let bump_u64 = u64::from_le_bytes(*bump_bytes);
             if bump_u64 != 0 {
                 let bump = u8::try_from(bump_u64).map_err(|_| ProgramError::InvalidSeeds)?;
                 let bump_seed = [bump];
@@ -106,8 +109,9 @@ pub fn validate_config_policy_v2(config_policy: &AccountInfo) -> Result<u8, Prog
     ))
 }
 
-/// Validates a [`BundleVerificationDisputeV2`] PDA using its stored canonical `bump` when
-/// initialized, falling back to `find_program_address` when uninitialized.
+/// Validates a [`BundleVerificationDisputeV2`] PDA using its stored `bump` when initialized
+/// (matching the program's `validate_initialized_bundle_verification_dispute_v2_key`), falling
+/// back to `find_program_address` only when uninitialized.
 pub fn validate_bundle_verification_dispute_v2_pda(
     bundle_escrow: &[u8; PUBKEY_BYTES],
     dispute_account: &AccountInfo,
@@ -115,9 +119,7 @@ pub fn validate_bundle_verification_dispute_v2_pda(
 ) -> Result<u8, ProgramError> {
     if dispute_account.is_owned_by(&ID) {
         let data = dispute_account.try_borrow_data()?;
-        if let Some(dispute) = BundleVerificationDisputeV2::from_bytes(&data)
-            && dispute.bump != 0
-        {
+        if let Some(dispute) = BundleVerificationDisputeV2::from_bytes(&data) {
             let round_bytes = round.to_le_bytes();
             let bump_seed = [dispute.bump];
             let expected = create_program_address(
@@ -153,7 +155,7 @@ pub fn validate_bundle_verification_dispute_v2_pda(
 
 /// Validates an already-initialized [`BundleVerificationDisputeV2`] account, verifying
 /// ownership by [`ambient_auction_api::ID`] as well as its stored `bundle_escrow`,
-/// `dispute_round`, and canonical `bump`.
+/// `dispute_round`, and stored `bump`.
 pub fn validate_initialized_dispute_account(
     dispute_account: &AccountInfo,
     expected_escrow: Option<&[u8; PUBKEY_BYTES]>,
@@ -178,33 +180,18 @@ pub fn validate_initialized_dispute_account(
         .map(|evidence| evidence.dispute_round())
         .unwrap_or(0);
     let round_bytes = round.to_le_bytes();
-    if dispute.bump != 0 {
-        let bump_seed = [dispute.bump];
-        let expected = create_program_address(
-            &[
-                BUNDLE_VERIFICATION_DISPUTE_V2_SEED,
-                &stored_escrow,
-                dispute_round_seed(&round_bytes),
-                &bump_seed,
-            ],
-            &ID,
-        )?;
-        if dispute_account.key() != &expected {
-            return Err(ProgramError::InvalidSeeds);
-        }
-        return Ok(dispute.bump);
-    }
-
-    let (expected, bump) = find_program_address(
+    let bump_seed = [dispute.bump];
+    let expected = create_program_address(
         &[
             BUNDLE_VERIFICATION_DISPUTE_V2_SEED,
             &stored_escrow,
             dispute_round_seed(&round_bytes),
+            &bump_seed,
         ],
         &ID,
-    );
+    )?;
     if dispute_account.key() != &expected {
         return Err(ProgramError::InvalidSeeds);
     }
-    Ok(bump)
+    Ok(dispute.bump)
 }

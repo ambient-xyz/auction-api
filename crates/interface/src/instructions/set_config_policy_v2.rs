@@ -82,7 +82,11 @@ impl<'a> TryFrom<(&'a [AccountInfo], &'a [u8])> for SetConfigPolicyV2Instruction
             if data.len() == std::mem::size_of::<SetConfigPolicySmallV3Args>() {
                 let args = SetConfigPolicySmallV3Args::try_from(data)
                     .map_err(|_| ProgramError::InvalidInstructionData)?;
-                if args.patch_kind == ConfigPolicyV2PatchKind::DISPUTE_SETTINGS {
+                if matches!(
+                    args.patch_kind,
+                    ConfigPolicyV2PatchKind::DISPUTE_SETTINGS
+                        | ConfigPolicyV2PatchKind::PAID_DISPUTE_BOND_RATE
+                ) {
                     return Err(ProgramError::InvalidInstructionData);
                 }
                 (
