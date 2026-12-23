@@ -128,12 +128,14 @@ pub struct BundleEscrowLifecycleV4Data {
 impl BundleEscrowLifecycleV4Data {
     /// Only for replay-enabled programs. Older programs store part of the round here.
     pub fn replay_lane_enabled(&self) -> bool {
-        self.dispute_round_bytes[0] == 1
+        let [flag, ..] = self.dispute_round_bytes;
+        flag == 1
     }
 
     /// Only for replay-enabled programs. Preserves the reserved byte and the round.
     pub fn set_replay_lane_enabled(&mut self, enabled: bool) {
-        self.dispute_round_bytes[0] = u8::from(enabled);
+        let [flag, ..] = &mut self.dispute_round_bytes;
+        *flag = u8::from(enabled);
     }
 
     /// Reads the round on replay-enabled programs. Round zero uses the original dispute address.
@@ -143,7 +145,9 @@ impl BundleEscrowLifecycleV4Data {
     }
 
     pub fn set_replay_dispute_round(&mut self, round: u32) {
-        self.dispute_round_bytes[2..].copy_from_slice(&round.to_le_bytes());
+        let [b0, b1, ..] = self.dispute_round_bytes;
+        let [r0, r1, r2, r3] = round.to_le_bytes();
+        self.dispute_round_bytes = [b0, b1, r0, r1, r2, r3];
     }
 
     pub fn advance_replay_dispute_round(&mut self) {
@@ -158,7 +162,9 @@ impl BundleEscrowLifecycleV4Data {
 
     /// Writes the round on programs that predate replay support.
     pub fn set_pre_replay_dispute_round(&mut self, round: u32) {
-        self.dispute_round_bytes[..4].copy_from_slice(&round.to_le_bytes());
+        let [.., b4, b5] = self.dispute_round_bytes;
+        let [r0, r1, r2, r3] = round.to_le_bytes();
+        self.dispute_round_bytes = [r0, r1, r2, r3, b4, b5];
     }
 
     /// Advances the round on programs that predate replay support.
@@ -197,6 +203,14 @@ pub struct BundleEscrowV2Mut<'a> {
     tail: &'a mut [u8],
 }
 
+const LIFECYCLE_V4_START: usize = CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES;
+const LIFECYCLE_V4_END: usize =
+    LIFECYCLE_V4_START + std::mem::size_of::<BundleEscrowLifecycleV4Data>();
+const PRICING_V4_END: usize =
+    RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
+const PRICING_V4_START: usize = PRICING_V4_END - std::mem::size_of::<BundleEscrowPricingV4Data>();
+const FLUX_AWARD_START: usize = PRICING_V4_END;
+
 impl<'a> BundleEscrowV2Ref<'a> {
     /// Calculates the bond from the full saved payout, including any Flux fraction.
     pub fn paid_dispute_bond_lamports(&self, minimum: u64) -> Option<u64> {
@@ -207,29 +221,24 @@ impl<'a> BundleEscrowV2Ref<'a> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                ..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                    + std::mem::size_of::<BundleEscrowLifecycleV4Data>()],
-        )
-        .ok()
+        let slice = self.tail.get(LIFECYCLE_V4_START..LIFECYCLE_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn pricing(&self) -> Option<&BundleEscrowPricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let end = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
-        let start = end - std::mem::size_of::<BundleEscrowPricingV4Data>();
-        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+        let slice = self.tail.get(PRICING_V4_START..PRICING_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn flux_award(&self) -> Option<&FluxEscrowAward> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let start = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
-        bytemuck::try_from_bytes(&self.tail[start..]).ok()
+        let slice = self.tail.get(FLUX_AWARD_START..)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -259,7 +268,10 @@ impl<'a> BundleEscrowV2Ref<'a> {
         ) {
             return None;
         }
-        bytemuck::try_from_bytes(&self.tail[..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES]).ok()
+        let slice = self
+            .tail
+            .get(..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn provisional_challenge_deadline_slot(&self) -> u64 {
@@ -294,58 +306,48 @@ impl<'a> BundleEscrowV2Mut<'a> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                ..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                    + std::mem::size_of::<BundleEscrowLifecycleV4Data>()],
-        )
-        .ok()
+        let slice = self.tail.get(LIFECYCLE_V4_START..LIFECYCLE_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn lifecycle_mut(&mut self) -> Option<&mut BundleEscrowLifecycleV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes_mut(
-            &mut self.tail[CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                ..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES
-                    + std::mem::size_of::<BundleEscrowLifecycleV4Data>()],
-        )
-        .ok()
+        let slice = self.tail.get_mut(LIFECYCLE_V4_START..LIFECYCLE_V4_END)?;
+        bytemuck::try_from_bytes_mut(slice).ok()
     }
 
     pub fn pricing(&self) -> Option<&BundleEscrowPricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let end = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
-        let start = end - std::mem::size_of::<BundleEscrowPricingV4Data>();
-        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+        let slice = self.tail.get(PRICING_V4_START..PRICING_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn flux_award(&self) -> Option<&FluxEscrowAward> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let start = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
-        bytemuck::try_from_bytes(&self.tail[start..]).ok()
+        let slice = self.tail.get(FLUX_AWARD_START..)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn pricing_mut(&mut self) -> Option<&mut BundleEscrowPricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let end = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
-        let start = end - std::mem::size_of::<BundleEscrowPricingV4Data>();
-        bytemuck::try_from_bytes_mut(&mut self.tail[start..end]).ok()
+        let slice = self.tail.get_mut(PRICING_V4_START..PRICING_V4_END)?;
+        bytemuck::try_from_bytes_mut(slice).ok()
     }
 
     pub fn flux_award_mut(&mut self) -> Option<&mut FluxEscrowAward> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let start = RawBundleEscrowV2Data::LEN_V4_ORIGINAL - RawBundleEscrowV2Data::LEN_V1;
-        bytemuck::try_from_bytes_mut(&mut self.tail[start..]).ok()
+        let slice = self.tail.get_mut(FLUX_AWARD_START..)?;
+        bytemuck::try_from_bytes_mut(slice).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -383,7 +385,10 @@ impl<'a> BundleEscrowV2Mut<'a> {
         ) {
             return None;
         }
-        bytemuck::try_from_bytes(&self.tail[..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES]).ok()
+        let slice = self
+            .tail
+            .get(..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn reserved_v2_mut(&mut self) -> Option<&mut BundleEscrowV2ReservedData> {
@@ -393,10 +398,10 @@ impl<'a> BundleEscrowV2Mut<'a> {
         ) {
             return None;
         }
-        bytemuck::try_from_bytes_mut(
-            &mut self.tail[..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES],
-        )
-        .ok()
+        let slice = self
+            .tail
+            .get_mut(..CONFIG_POLICY_V2_BUNDLE_ESCROW_RESERVED_BYTES)?;
+        bytemuck::try_from_bytes_mut(slice).ok()
     }
 
     pub fn provisional_challenge_deadline_slot(&self) -> u64 {
@@ -520,9 +525,14 @@ impl RawBundleEscrowV2Data {
             Some((1, micro)) if micro < MICRO_LAMPORTS_PER_LAMPORT => micro,
             _ => return None,
         };
-        let scale = u128::from(MICRO_LAMPORTS_PER_LAMPORT);
-        let payout = u128::from(self.winner_payout_lamports) * scale + u128::from(fraction);
-        let bond = (payout * u128::from(bps)).div_ceil(10_000 * scale);
+        const SCALE: u128 = 1_000_000;
+        const _: () = assert!(MICRO_LAMPORTS_PER_LAMPORT == 1_000_000);
+        const BOND_DENOM: u128 = 10_000 * SCALE;
+
+        let payout = u128::from(self.winner_payout_lamports)
+            .checked_mul(SCALE)?
+            .checked_add(u128::from(fraction))?;
+        let bond = payout.checked_mul(u128::from(bps))?.div_ceil(BOND_DENOM);
         Some(minimum.max(u64::try_from(bond).ok()?))
     }
 
@@ -555,11 +565,7 @@ impl RawBundleEscrowV2Data {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Option<BundleEscrowV2Ref<'_>> {
-        if bytes.len() < AccountHeaderV1::LEN + Self::PAYLOAD_LEN {
-            return None;
-        }
-
-        let (header_bytes, raw_bytes) = bytes.split_at(AccountHeaderV1::LEN);
+        let (header_bytes, raw_bytes) = bytes.split_at_checked(AccountHeaderV1::LEN)?;
         let header = bytemuck::try_from_bytes::<AccountHeaderV1>(header_bytes).ok()?;
         let layout = header.layout()?;
         if layout.discriminator != AccountDiscriminator::BundleEscrowV2 {
@@ -569,7 +575,7 @@ impl RawBundleEscrowV2Data {
             return None;
         }
 
-        let (raw_bytes, tail) = raw_bytes.split_at(Self::PAYLOAD_LEN);
+        let (raw_bytes, tail) = raw_bytes.split_at_checked(Self::PAYLOAD_LEN)?;
         let raw = bytemuck::try_from_bytes::<RawBundleEscrowV2Data>(raw_bytes).ok()?;
         Some(BundleEscrowV2Ref {
             header,
@@ -581,11 +587,7 @@ impl RawBundleEscrowV2Data {
 
     pub fn from_bytes_mut(bytes: &mut [u8]) -> Option<BundleEscrowV2Mut<'_>> {
         let bytes_len = bytes.len();
-        if bytes_len < AccountHeaderV1::LEN + Self::PAYLOAD_LEN {
-            return None;
-        }
-
-        let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
+        let (header_bytes, raw_bytes) = bytes.split_at_mut_checked(AccountHeaderV1::LEN)?;
         let header = bytemuck::try_from_bytes_mut::<AccountHeaderV1>(header_bytes).ok()?;
         let layout = header.layout()?;
         if layout.discriminator != AccountDiscriminator::BundleEscrowV2 {
@@ -595,7 +597,7 @@ impl RawBundleEscrowV2Data {
             return None;
         }
 
-        let (raw_bytes, tail) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
+        let (raw_bytes, tail) = raw_bytes.split_at_mut_checked(Self::PAYLOAD_LEN)?;
         let raw = bytemuck::try_from_bytes_mut::<RawBundleEscrowV2Data>(raw_bytes).ok()?;
         Some(BundleEscrowV2Mut {
             header,
@@ -626,12 +628,18 @@ impl RawBundleEscrowV2Data {
             return false;
         }
 
-        let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
+        let Some((header_bytes, raw_bytes)) = bytes.split_at_mut_checked(AccountHeaderV1::LEN)
+        else {
+            return false;
+        };
+        let Some((raw_bytes, reserved_bytes)) = raw_bytes.split_at_mut_checked(Self::PAYLOAD_LEN)
+        else {
+            return false;
+        };
         header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1::with_version(
             AccountDiscriminator::BundleEscrowV2,
             version,
         )));
-        let (raw_bytes, reserved_bytes) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         raw_bytes.copy_from_slice(bytemuck::bytes_of(self));
         reserved_bytes.fill(0);
         true
@@ -763,16 +771,32 @@ impl RawBundleEscrowV2Data {
         Ok(())
     }
 
-    pub fn claim_verifier_reward(&mut self, verifier_index: usize, claimed_amount: u64) -> bool {
-        let remaining = self.verifier_reward_remaining[verifier_index]
-            .checked_sub(claimed_amount)
-            .expect("verifier reward underflow");
-        self.verifier_reward_remaining[verifier_index] = remaining;
-        debug_assert!(verifier_index < 8);
+    /// Deducts `claimed_amount` from `verifier_reward_remaining[verifier_index]` without panicking.
+    /// Returns `None` without mutating state when `verifier_index` is out of bounds or
+    /// `claimed_amount` exceeds the remaining reward. Returns `Some(true)` once the remaining
+    /// reward reaches zero (setting the claimed bitmap bit), or `Some(false)` for partial claims.
+    pub fn try_claim_verifier_reward(
+        &mut self,
+        verifier_index: usize,
+        claimed_amount: u64,
+    ) -> Option<bool> {
+        let shift = u32::try_from(verifier_index).ok()?;
+        let bit = 1u8.checked_shl(shift)?;
+        let slot = self.verifier_reward_remaining.get_mut(verifier_index)?;
+        let remaining = slot.checked_sub(claimed_amount)?;
+        *slot = remaining;
         if remaining == 0 {
-            self.verifier_reward_claimed_bitmap |= 1u8 << verifier_index;
+            self.verifier_reward_claimed_bitmap |= bit;
         }
-        remaining == 0
+        Some(remaining == 0)
+    }
+
+    /// Panic-free wrapper around [`Self::try_claim_verifier_reward`].
+    /// Returns `false` without mutating state on invalid index or underflow; prefer
+    /// `try_claim_verifier_reward` when callers need to distinguish errors from partial claims.
+    pub fn claim_verifier_reward(&mut self, verifier_index: usize, claimed_amount: u64) -> bool {
+        self.try_claim_verifier_reward(verifier_index, claimed_amount)
+            .unwrap_or(false)
     }
 
     pub fn expire(&mut self) -> Result<(), InvalidBundleEscrowV2Transition> {

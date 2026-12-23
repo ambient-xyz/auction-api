@@ -4,20 +4,8 @@ use bytemuck::{Pod, Zeroable};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-const FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN_TEXT: &[u8] = b"ambient.bundle.verify.v2";
-
-const fn pad_domain_to_32_bytes(domain: &[u8]) -> [u8; 32] {
-    let mut padded = [0u8; 32];
-    let mut index = 0;
-    while index < domain.len() {
-        padded[index] = domain[index];
-        index += 1;
-    }
-    padded
-}
-
 pub const FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN: [u8; 32] =
-    pad_domain_to_32_bytes(FINALIZE_BUNDLE_VERIFICATION_V2_DOMAIN_TEXT);
+    *b"ambient.bundle.verify.v2\0\0\0\0\0\0\0\0";
 
 #[derive(Clone, Debug)]
 #[repr(C)]
@@ -124,9 +112,8 @@ pub struct FinalizeBundleVerificationV2Args {
 
 impl FinalizeBundleVerificationV2Args {
     pub fn with_flux_remainder(mut self, micro_lamports: u32) -> Self {
-        self._reserved = [0; 6];
-        self._reserved[0] = 1;
-        self._reserved[1..5].copy_from_slice(&micro_lamports.to_le_bytes());
+        let [b0, b1, b2, b3] = micro_lamports.to_le_bytes();
+        self._reserved = [1, b0, b1, b2, b3, 0];
         self
     }
 
@@ -169,9 +156,8 @@ impl FinalizeBundleVerificationV2Message {
     /// Binds the Flux payout mode and its fraction without changing the size
     /// of the message or the bytes signed for ordinary auctions.
     pub fn with_flux_remainder(mut self, micro_lamports: u32) -> Self {
-        self._reserved1 = [0; 7];
-        self._reserved1[0] = 1;
-        self._reserved1[1..5].copy_from_slice(&micro_lamports.to_le_bytes());
+        let [b0, b1, b2, b3] = micro_lamports.to_le_bytes();
+        self._reserved1 = [1, b0, b1, b2, b3, 0, 0];
         self
     }
 

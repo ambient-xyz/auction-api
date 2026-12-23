@@ -16,6 +16,9 @@ impl<'a> TryFrom<&'a [AccountInfo]> for ClaimFluxEarningsInstructionAccounts<'a>
         let accounts =
             ClaimFluxEarningsToBalanceAccounts::try_from(accounts).map_err(to_program_error)?;
         validate_settlement_bundle_escrow(accounts.bundle_escrow, true)?;
+        // Interface contract: `payer` must always be a writable signer, and an uninitialized
+        // System-owned `miner_balance` with non-empty data fails with `InvalidAccountData`
+        // before program-level PDA creation checks run.
         if !accounts.payer.is_signer() {
             return Err(ProgramError::MissingRequiredSignature);
         }

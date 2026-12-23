@@ -24,6 +24,20 @@ pub enum AccountDiscriminator {
     ReplayClassRemovalV1 = 14,
 }
 
+impl AccountDiscriminator {
+    pub const fn to_u8(self) -> u8 {
+        match self {
+            Self::Unknown => 0,
+            Self::BundleEscrowV2 => 8,
+            Self::BundleVerifierPageV2 => 9,
+            Self::BundleVerificationDisputeV2 => 10,
+            Self::ReplayAnchorV1 => 11,
+            Self::MinerFluxBalance => 13,
+            Self::ReplayClassRemovalV1 => 14,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive, IntoPrimitive, Zeroable)]
 #[repr(u8)]
 pub enum AccountLayoutVersion {
@@ -32,6 +46,18 @@ pub enum AccountLayoutVersion {
     V2 = 2,
     V3 = 3,
     V4 = 4,
+}
+
+impl AccountLayoutVersion {
+    pub const fn to_u8(self) -> u8 {
+        match self {
+            Self::LegacyV0 => 0,
+            Self::V1 => 1,
+            Self::V2 => 2,
+            Self::V3 => 3,
+            Self::V4 => 4,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,8 +99,8 @@ impl AccountHeaderV1 {
 
     pub const fn new(discriminator: AccountDiscriminator) -> Self {
         Self {
-            discriminator: discriminator as u8,
-            version: AccountLayoutVersion::V1 as u8,
+            discriminator: discriminator.to_u8(),
+            version: AccountLayoutVersion::V1.to_u8(),
             _reserved: [0; 5],
             flags: 0,
         }
@@ -85,8 +111,8 @@ impl AccountHeaderV1 {
         version: AccountLayoutVersion,
     ) -> Self {
         Self {
-            discriminator: discriminator as u8,
-            version: version as u8,
+            discriminator: discriminator.to_u8(),
+            version: version.to_u8(),
             _reserved: [0; 5],
             flags: 0,
         }

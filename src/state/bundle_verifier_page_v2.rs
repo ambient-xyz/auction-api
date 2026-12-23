@@ -12,8 +12,10 @@ use std::ops::{Deref, DerefMut};
 /// Protocol-level page entry capacity for `BundleVerifierPageV2`.
 pub const MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES: usize = 6;
 pub const MAX_BUNDLE_VERIFIER_PAGES: u8 = 3;
+const MAX_BUNDLE_VERIFIER_PAGES_USIZE: usize = 3;
+const _: () = assert!(MAX_BUNDLE_VERIFIER_PAGES == 3);
 pub const MAX_BUNDLE_JOBS: usize =
-    MAX_BUNDLE_VERIFIER_PAGES as usize * MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES;
+    MAX_BUNDLE_VERIFIER_PAGES_USIZE * MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES;
 /// Compatibility alias for one release cycle. Prefer `MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES`.
 pub const BUNDLE_VERIFIER_PAGE_V2_MAX_ENTRIES: usize = MAX_BUNDLE_VERIFIER_PAGE_V2_ENTRIES;
 
@@ -94,34 +96,36 @@ pub struct BundleVerifierPageV2Mut<'a> {
     tail: &'a mut [u8],
 }
 
+const PAGE_LIFECYCLE_V4_END: usize = std::mem::size_of::<BundleVerifierPageLifecycleV4Data>();
+const PAGE_PRICING_V4_END: usize =
+    RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
+const PAGE_PRICING_V4_START: usize =
+    PAGE_PRICING_V4_END - std::mem::size_of::<BundleVerifierPagePricingV4Data>();
+const PAGE_FLUX_PRICING_START: usize = PAGE_PRICING_V4_END;
+
 impl<'a> BundleVerifierPageV2Ref<'a> {
     pub fn lifecycle(&self) -> Option<&BundleVerifierPageLifecycleV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[..std::mem::size_of::<BundleVerifierPageLifecycleV4Data>()],
-        )
-        .ok()
+        let slice = self.tail.get(..PAGE_LIFECYCLE_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn pricing(&self) -> Option<&BundleVerifierPagePricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let end =
-            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
-        let start = end - std::mem::size_of::<BundleVerifierPagePricingV4Data>();
-        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+        let slice = self.tail.get(PAGE_PRICING_V4_START..PAGE_PRICING_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn flux_pricing(&self) -> Option<&FluxPagePricing> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let start =
-            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
-        bytemuck::try_from_bytes(&self.tail[start..]).ok()
+        let slice = self.tail.get(PAGE_FLUX_PRICING_START..)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -203,58 +207,50 @@ impl<'a> BundleVerifierPageV2Mut<'a> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes(
-            &self.tail[..std::mem::size_of::<BundleVerifierPageLifecycleV4Data>()],
-        )
-        .ok()
+        let slice = self.tail.get(..PAGE_LIFECYCLE_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn lifecycle_mut(&mut self) -> Option<&mut BundleVerifierPageLifecycleV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        bytemuck::try_from_bytes_mut(
-            &mut self.tail[..std::mem::size_of::<BundleVerifierPageLifecycleV4Data>()],
-        )
-        .ok()
+        let slice = self.tail.get_mut(..PAGE_LIFECYCLE_V4_END)?;
+        bytemuck::try_from_bytes_mut(slice).ok()
     }
 
     pub fn pricing(&self) -> Option<&BundleVerifierPagePricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let end =
-            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
-        let start = end - std::mem::size_of::<BundleVerifierPagePricingV4Data>();
-        bytemuck::try_from_bytes(&self.tail[start..end]).ok()
+        let slice = self.tail.get(PAGE_PRICING_V4_START..PAGE_PRICING_V4_END)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn flux_pricing(&self) -> Option<&FluxPagePricing> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let start =
-            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
-        bytemuck::try_from_bytes(&self.tail[start..]).ok()
+        let slice = self.tail.get(PAGE_FLUX_PRICING_START..)?;
+        bytemuck::try_from_bytes(slice).ok()
     }
 
     pub fn pricing_mut(&mut self) -> Option<&mut BundleVerifierPagePricingV4Data> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let end =
-            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
-        let start = end - std::mem::size_of::<BundleVerifierPagePricingV4Data>();
-        bytemuck::try_from_bytes_mut(&mut self.tail[start..end]).ok()
+        let slice = self
+            .tail
+            .get_mut(PAGE_PRICING_V4_START..PAGE_PRICING_V4_END)?;
+        bytemuck::try_from_bytes_mut(slice).ok()
     }
 
     pub fn flux_pricing_mut(&mut self) -> Option<&mut FluxPagePricing> {
         if self.layout().version != AccountLayoutVersion::V4 {
             return None;
         }
-        let start =
-            RawBundleVerifierPageV2Data::LEN_V4_ORIGINAL - RawBundleVerifierPageV2Data::LEN_V1;
-        bytemuck::try_from_bytes_mut(&mut self.tail[start..]).ok()
+        let slice = self.tail.get_mut(PAGE_FLUX_PRICING_START..)?;
+        bytemuck::try_from_bytes_mut(slice).ok()
     }
 
     pub fn header(&self) -> &AccountHeaderV1 {
@@ -336,11 +332,7 @@ impl RawBundleVerifierPageV2Data {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Option<BundleVerifierPageV2Ref<'_>> {
-        if bytes.len() < AccountHeaderV1::LEN + Self::PAYLOAD_LEN {
-            return None;
-        }
-
-        let (header_bytes, raw_bytes) = bytes.split_at(AccountHeaderV1::LEN);
+        let (header_bytes, raw_bytes) = bytes.split_at_checked(AccountHeaderV1::LEN)?;
         let header = bytemuck::try_from_bytes::<AccountHeaderV1>(header_bytes).ok()?;
         let layout = header.layout()?;
         if layout.discriminator != AccountDiscriminator::BundleVerifierPageV2 {
@@ -350,7 +342,7 @@ impl RawBundleVerifierPageV2Data {
             return None;
         }
 
-        let (raw_bytes, tail) = raw_bytes.split_at(Self::PAYLOAD_LEN);
+        let (raw_bytes, tail) = raw_bytes.split_at_checked(Self::PAYLOAD_LEN)?;
         let raw = bytemuck::try_from_bytes::<RawBundleVerifierPageV2Data>(raw_bytes).ok()?;
         Some(BundleVerifierPageV2Ref {
             header,
@@ -362,11 +354,7 @@ impl RawBundleVerifierPageV2Data {
 
     pub fn from_bytes_mut(bytes: &mut [u8]) -> Option<BundleVerifierPageV2Mut<'_>> {
         let bytes_len = bytes.len();
-        if bytes_len < AccountHeaderV1::LEN + Self::PAYLOAD_LEN {
-            return None;
-        }
-
-        let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
+        let (header_bytes, raw_bytes) = bytes.split_at_mut_checked(AccountHeaderV1::LEN)?;
         let header = bytemuck::try_from_bytes_mut::<AccountHeaderV1>(header_bytes).ok()?;
         let layout = header.layout()?;
         if layout.discriminator != AccountDiscriminator::BundleVerifierPageV2 {
@@ -376,7 +364,7 @@ impl RawBundleVerifierPageV2Data {
             return None;
         }
 
-        let (raw_bytes, tail) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
+        let (raw_bytes, tail) = raw_bytes.split_at_mut_checked(Self::PAYLOAD_LEN)?;
         let raw = bytemuck::try_from_bytes_mut::<RawBundleVerifierPageV2Data>(raw_bytes).ok()?;
         Some(BundleVerifierPageV2Mut {
             header,
@@ -407,12 +395,18 @@ impl RawBundleVerifierPageV2Data {
             return false;
         }
 
-        let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
+        let Some((header_bytes, raw_bytes)) = bytes.split_at_mut_checked(AccountHeaderV1::LEN)
+        else {
+            return false;
+        };
+        let Some((raw_bytes, reserved_bytes)) = raw_bytes.split_at_mut_checked(Self::PAYLOAD_LEN)
+        else {
+            return false;
+        };
         header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1::with_version(
             AccountDiscriminator::BundleVerifierPageV2,
             version,
         )));
-        let (raw_bytes, reserved_bytes) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         raw_bytes.copy_from_slice(bytemuck::bytes_of(self));
         reserved_bytes.fill(0);
         true

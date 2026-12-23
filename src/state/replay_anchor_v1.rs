@@ -50,7 +50,9 @@ impl ReplayAnchorV1 {
         if bytes.len() != Self::LEN {
             return false;
         }
-        let (header, payload) = bytes.split_at_mut(AccountHeaderV1::LEN);
+        let Some((header, payload)) = bytes.split_at_mut_checked(AccountHeaderV1::LEN) else {
+            return false;
+        };
         header.copy_from_slice(bytemuck::bytes_of(&Self::HEADER));
         payload.copy_from_slice(bytemuck::bytes_of(self));
         true
@@ -59,13 +61,25 @@ impl ReplayAnchorV1 {
     /// Append a checked span to the ring. Leave it unchanged if the count is full.
     #[must_use]
     pub fn push(&mut self, entry: ReplayAnchorEntryV1) -> bool {
+        const RECENT_CAP_U64: u64 = 8;
+        const _: () = assert!(REPLAY_ANCHOR_V1_RECENT == 8);
+
         let Some(next) = self.anchor_count.checked_add(1) else {
             return false;
         };
+        let Some(slot_u64) = self.anchor_count.checked_rem(RECENT_CAP_U64) else {
+            return false;
+        };
+        let Ok(slot_index) = usize::try_from(slot_u64) else {
+            return false;
+        };
+        let Some(slot) = self.recent.get_mut(slot_index) else {
+            return false;
+        };
+        *slot = entry;
         if self.anchor_count == 0 {
             self.first_span_id = entry.span_id;
         }
-        self.recent[(self.anchor_count % REPLAY_ANCHOR_V1_RECENT as u64) as usize] = entry;
         self.anchor_count = next;
         true
     }

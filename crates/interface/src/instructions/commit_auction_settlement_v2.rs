@@ -48,14 +48,14 @@ impl<'a> TryFrom<&'a [AccountInfo]> for CommitAuctionSettlementV2InstructionAcco
 
         super::validate_settlement_bundle_escrow(account_infos.bundle_escrow, true)?;
 
-        let selection_accounts = match &accounts[4..] {
-            [] => None,
-            [auction_verifiers, slot_hashes] => {
+        let selection_accounts = match accounts.get(4..) {
+            Some([]) => None,
+            Some([auction_verifiers, slot_hashes]) => {
                 super::validate_verifier_selection_accounts(auction_verifiers, slot_hashes)?;
                 Some((auction_verifiers, slot_hashes))
             }
-            [_] => return Err(ProgramError::NotEnoughAccountKeys),
-            _ => return Err(ProgramError::InvalidArgument),
+            Some([_]) | None => return Err(ProgramError::NotEnoughAccountKeys),
+            Some(_) => return Err(ProgramError::InvalidArgument),
         };
 
         Ok(Self(account_infos, selection_accounts))

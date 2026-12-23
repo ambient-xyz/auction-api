@@ -59,3 +59,14 @@ decoder = ["parser", "dep:clap", "dep:hex"]
 serde = ["dep:bs58", "dep:serde", "dep:borsh", "solana-zero-copy/serde"]
 idl = ["dep:borsh", "dep:shank", "dep:shank_idl"]
 default = []
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+as_conversions = "deny"
+arithmetic_side_effects = "deny"
+wildcard_enum_match_arm = "deny"

@@ -124,7 +124,7 @@ fn validate_current_bundle_escrow_state(
     let lifecycle = state
         .lifecycle()
         .ok_or_else(|| to_program_error(AuctionError::InvalidAccountLayoutVersion))?;
-    let small = state.reward_tier == ambient_auction_api::RequestTier::Small as u64;
+    let small = state.reward_tier == u64::from(ambient_auction_api::RequestTier::Small);
     if (small && lifecycle.small_credit_mint == ambient_auction_api::Pubkey::default())
         || (!small
             && (lifecycle.small_credit_mint != ambient_auction_api::Pubkey::default()
@@ -173,7 +173,7 @@ fn validate_settlement_bundle_escrow(
     let state = ambient_auction_api::BundleEscrowV2::from_bytes(&data)
         .ok_or_else(|| to_program_error(AuctionError::InvalidBundleEscrowV2State))?;
     if state.layout().version == ambient_auction_api::AccountLayoutVersion::V3 {
-        if state.reward_tier != ambient_auction_api::RequestTier::Small as u64
+        if state.reward_tier != u64::from(ambient_auction_api::RequestTier::Small)
             || state
                 .small_v3()
                 .is_none_or(|small| small.mint == ambient_auction_api::Pubkey::default())

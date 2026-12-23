@@ -79,13 +79,19 @@ pub fn parse_instruction_with_flux(
     parse_instruction_inner(data, accounts, true)
 }
 
+fn set_field(info: &mut Value, key: &str, value: Value) {
+    if let Value::Object(map) = info {
+        map.insert(key.to_owned(), value);
+    }
+}
+
 fn parse_instruction_inner(
     data: &[u8],
     accounts: &[[u8; 32]],
     decode_flux_remainder: bool,
 ) -> Result<ParsedInstruction, ParseInstructionError> {
-    let discriminator = data
-        .first()
+    let (discriminator, payload) = data
+        .split_first()
         .ok_or(ParseInstructionError::InstructionNotParsable)?;
     if accounts.is_empty() {
         return Err(ParseInstructionError::InstructionKeyMismatch);
@@ -99,15 +105,17 @@ fn parse_instruction_inner(
     };
     match auction_instruction {
         AuctionInstruction::OpenBundleEscrowV2 => {
-            check_num_auction_accounts(accounts, 4)?;
-            let open = read_auction_instruction::<OpenBundleEscrowV2Args>(&data[1..])?;
+            let [payer, bundle_escrow, config_policy, system_program, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let open = read_auction_instruction::<OpenBundleEscrowV2Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "open_bundle_escrow_v2".to_string(),
                 info: json!({
-                    "payer": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
-                    "system_program": pubkey(&accounts[3]),
+                    "payer": pubkey(payer),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "config_policy": pubkey(config_policy),
+                    "system_program": pubkey(system_program),
                     "bundle_version": open.bundle_version,
                     "reward_tier": request_tier(open.reward_tier),
                     "bundle_hash": BASE64_STANDARD.encode(open.bundle_hash),
@@ -120,22 +128,43 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::CommitAuctionSettlementV2 => {
-            if !matches!(accounts.len(), 4 | 6) {
-                return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            let commit = read_auction_instruction::<CommitAuctionSettlementV2Args>(&data[1..])?;
+            let (coordinator, bundle_escrow, config_policy, winner_vote_account, selection) =
+                match accounts {
+                    [coordinator, bundle_escrow, config_policy, winner_vote_account] => (
+                        coordinator,
+                        bundle_escrow,
+                        config_policy,
+                        winner_vote_account,
+                        None,
+                    ),
+                    [coordinator, bundle_escrow, config_policy, winner_vote_account, auction_verifiers, slot_hashes] => {
+                        (
+                            coordinator,
+                            bundle_escrow,
+                            config_policy,
+                            winner_vote_account,
+                            Some((auction_verifiers, slot_hashes)),
+                        )
+                    }
+                    _ => return Err(ParseInstructionError::InstructionKeyMismatch),
+                };
+            let commit = read_auction_instruction::<CommitAuctionSettlementV2Args>(payload)?;
             let mut info = json!({
-                "coordinator": pubkey(&accounts[0]),
-                "bundle_escrow": pubkey(&accounts[1]),
-                "config_policy": pubkey(&accounts[2]),
-                "winner_vote_account": pubkey(&accounts[3]),
+                "coordinator": pubkey(coordinator),
+                "bundle_escrow": pubkey(bundle_escrow),
+                "config_policy": pubkey(config_policy),
+                "winner_vote_account": pubkey(winner_vote_account),
                 "auction_hash": BASE64_STANDARD.encode(commit.auction_hash),
                 "winner_node_pubkey": pubkey(&commit.winner_node_pubkey),
                 "clearing_price_per_output_token": commit.clearing_price_per_output_token,
             });
-            if accounts.len() == 6 {
-                info["auction_verifiers"] = json!(pubkey(&accounts[4]));
-                info["slot_hashes"] = json!(pubkey(&accounts[5]));
+            if let Some((auction_verifiers, slot_hashes)) = selection {
+                set_field(
+                    &mut info,
+                    "auction_verifiers",
+                    json!(pubkey(auction_verifiers)),
+                );
+                set_field(&mut info, "slot_hashes", json!(pubkey(slot_hashes)));
             }
             Ok(ParsedInstruction {
                 instruction_type: "commit_auction_settlement_v2".to_string(),
@@ -143,25 +172,36 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::PostBundleResultV2 => {
-            let data = &data[1..];
-            let (post, input_tokens) = if data.len() == size_of::<PostBundleResultV3Args>() {
-                let post = read_auction_instruction::<PostBundleResultV3Args>(data)?;
+            let (post, input_tokens) = if payload.len() == size_of::<PostBundleResultV3Args>() {
+                let post = read_auction_instruction::<PostBundleResultV3Args>(payload)?;
                 (post.post, Some(post.input_tokens))
             } else {
                 (
-                    read_auction_instruction::<PostBundleResultV2Args>(data)?,
+                    read_auction_instruction::<PostBundleResultV2Args>(payload)?,
                     None,
                 )
             };
-            if !(3..=5).contains(&accounts.len()) {
-                return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
+            let (authority, bundle_escrow, config_policy, page, dispute) = match accounts {
+                [authority, bundle_escrow, config_policy] => {
+                    (authority, bundle_escrow, config_policy, None, None)
+                }
+                [authority, bundle_escrow, config_policy, page] => {
+                    (authority, bundle_escrow, config_policy, Some(page), None)
+                }
+                [authority, bundle_escrow, config_policy, page, dispute] => (
+                    authority,
+                    bundle_escrow,
+                    config_policy,
+                    Some(page),
+                    Some(dispute),
+                ),
+                _ => return Err(ParseInstructionError::InstructionKeyMismatch),
+            };
             let mut info = json!({
-                "authority": pubkey(&accounts[0]),
-                "bundle_escrow": pubkey(&accounts[1]),
-                "config_policy": pubkey(&accounts[2]),
-                "bundle_verifier_page": (accounts.len() > 3)
-                    .then(|| pubkey(&accounts[3])),
+                "authority": pubkey(authority),
+                "bundle_escrow": pubkey(bundle_escrow),
+                "config_policy": pubkey(config_policy),
+                "bundle_verifier_page": page.map(pubkey),
                 "result_hash": BASE64_STANDARD.encode(post.result_hash),
                 "posted_output_tokens": post.posted_output_tokens,
                 "page_index": post.page_index,
@@ -173,10 +213,14 @@ fn parse_instruction_inner(
                     .collect::<Vec<_>>(),
             });
             if let Some(input_tokens) = input_tokens {
-                info["input_tokens"] = json!(input_tokens);
+                set_field(&mut info, "input_tokens", json!(input_tokens));
             }
-            if accounts.len() > 4 {
-                info["bundle_verification_dispute"] = json!(pubkey(&accounts[4]));
+            if let Some(dispute) = dispute {
+                set_field(
+                    &mut info,
+                    "bundle_verification_dispute",
+                    json!(pubkey(dispute)),
+                );
             }
             Ok(ParsedInstruction {
                 instruction_type: "post_bundle_result_v2".to_string(),
@@ -184,20 +228,20 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::FinalizeBundleVerificationV2 => {
-            if accounts.len() < 6 {
+            let [coordinator, bundle_escrow, winner_node, requester_refund_recipient, instructions_sysvar, config_policy, pages @ ..] =
+                accounts
+            else {
                 return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            let finalize =
-                read_auction_instruction::<FinalizeBundleVerificationV2Args>(&data[1..])?;
+            };
+            let finalize = read_auction_instruction::<FinalizeBundleVerificationV2Args>(payload)?;
             let mut info = json!({
-                "coordinator": pubkey(&accounts[0]),
-                "bundle_escrow": pubkey(&accounts[1]),
-                "winner_node": pubkey(&accounts[2]),
-                "requester_refund_recipient": pubkey(&accounts[3]),
-                "instructions_sysvar": pubkey(&accounts[4]),
-                "config_policy": pubkey(&accounts[5]),
-                "bundle_verifier_pages": accounts[6..].iter().map(pubkey)
-                    .collect::<Vec<_>>(),
+                "coordinator": pubkey(coordinator),
+                "bundle_escrow": pubkey(bundle_escrow),
+                "winner_node": pubkey(winner_node),
+                "requester_refund_recipient": pubkey(requester_refund_recipient),
+                "instructions_sysvar": pubkey(instructions_sysvar),
+                "config_policy": pubkey(config_policy),
+                "bundle_verifier_pages": pages.iter().map(pubkey).collect::<Vec<_>>(),
                 "verification_hash": BASE64_STANDARD.encode(finalize.verification_hash),
                 "accepted_output_tokens": finalize.accepted_output_tokens,
                 "winner_payout_lamports": finalize.winner_payout_lamports,
@@ -209,7 +253,7 @@ fn parse_instruction_inner(
                     .flux_remainder()
                     .ok_or(ParseInstructionError::InstructionNotParsable)?
                 {
-                    info["winner_payout_micro_lamports"] = json!(micro);
+                    set_field(&mut info, "winner_payout_micro_lamports", json!(micro));
                 }
             }
             Ok(ParsedInstruction {
@@ -218,20 +262,22 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::WithdrawFluxEarnings => {
-            check_num_auction_accounts(accounts, 2)?;
-            read_auction_instruction::<WithdrawFluxEarningsArgs>(&data[1..])?;
+            let [miner, miner_balance, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            read_auction_instruction::<WithdrawFluxEarningsArgs>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "withdraw_flux_earnings".to_string(),
                 info: json!({
-                    "miner": pubkey(&accounts[0]),
-                    "miner_balance": pubkey(&accounts[1]),
+                    "miner": pubkey(miner),
+                    "miner_balance": pubkey(miner_balance),
                 }),
             })
         }
         AuctionInstruction::ClaimFluxEarnings => {
             let claim = ClaimFluxEarningsToBalanceAccounts::try_from(accounts)
                 .map_err(|_| ParseInstructionError::InstructionKeyMismatch)?;
-            read_auction_instruction::<ClaimFluxEarningsArgs>(&data[1..])?;
+            read_auction_instruction::<ClaimFluxEarningsArgs>(payload)?;
             let mut info = json!({
                 "payer": pubkey(claim.payer),
                 "bundle_escrow": pubkey(claim.bundle_escrow),
@@ -239,7 +285,11 @@ fn parse_instruction_inner(
                 "system_program": pubkey(claim.system_program),
             });
             if let Some(refund) = claim.requester_refund_recipient {
-                info["requester_refund_recipient"] = json!(pubkey(refund));
+                set_field(
+                    &mut info,
+                    "requester_refund_recipient",
+                    json!(pubkey(refund)),
+                );
             }
             Ok(ParsedInstruction {
                 instruction_type: "claim_flux_earnings".to_string(),
@@ -247,26 +297,28 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::ClaimBundleRefund => {
-            check_num_auction_accounts(accounts, 2)?;
-            read_auction_instruction::<ClaimBundleRefundArgs>(&data[1..])?;
+            let [bundle_escrow, requester_refund_recipient, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            read_auction_instruction::<ClaimBundleRefundArgs>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "claim_bundle_refund".to_string(),
                 info: json!({
-                    "bundle_escrow": pubkey(&accounts[0]),
-                    "requester_refund_recipient": pubkey(&accounts[1]),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "requester_refund_recipient": pubkey(requester_refund_recipient),
                 }),
             })
         }
         AuctionInstruction::ClaimDisputeBond => {
             let claim = ClaimDisputeBondAccounts::try_from(accounts)
                 .map_err(|_| ParseInstructionError::InstructionKeyMismatch)?;
-            read_auction_instruction::<ClaimDisputeBondArgs>(&data[1..])?;
+            read_auction_instruction::<ClaimDisputeBondArgs>(payload)?;
             let mut info = json!({
                 "bundle_verification_dispute": pubkey(claim.bundle_verification_dispute),
                 "incinerator": pubkey(claim.incinerator),
             });
             if let Some(refund) = claim.bond_refund_recipient {
-                info["bond_refund_recipient"] = json!(pubkey(refund));
+                set_field(&mut info, "bond_refund_recipient", json!(pubkey(refund)));
             }
             Ok(ParsedInstruction {
                 instruction_type: "claim_dispute_bond".to_string(),
@@ -274,53 +326,92 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::ClaimWinnerLstakeV2 => {
-            check_num_auction_accounts(accounts, 5)?;
-            read_auction_instruction::<ClaimWinnerLstakeV2Args>(&data[1..])?;
+            let [bundle_escrow, winner_vote_account, vote_program, vote_authority, config_policy, ..] =
+                accounts
+            else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            read_auction_instruction::<ClaimWinnerLstakeV2Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "claim_winner_lstake_v2".to_string(),
                 info: json!({
-                    "bundle_escrow": pubkey(&accounts[0]),
-                    "winner_vote_account": pubkey(&accounts[1]),
-                    "vote_program": pubkey(&accounts[2]),
-                    "vote_authority": pubkey(&accounts[3]),
-                    "config_policy": pubkey(&accounts[4]),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "winner_vote_account": pubkey(winner_vote_account),
+                    "vote_program": pubkey(vote_program),
+                    "vote_authority": pubkey(vote_authority),
+                    "config_policy": pubkey(config_policy),
                 }),
             })
         }
         AuctionInstruction::ClaimVerifierLstakeV2 => {
-            if accounts.len() < 5 {
+            let [bundle_escrow, verifier_vote_account, vote_program, vote_authority, config_policy, pages @ ..] =
+                accounts
+            else {
                 return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            read_auction_instruction::<ClaimVerifierLstakeV2Args>(&data[1..])?;
+            };
+            read_auction_instruction::<ClaimVerifierLstakeV2Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "claim_verifier_lstake_v2".to_string(),
                 info: json!({
-                    "bundle_escrow": pubkey(&accounts[0]),
-                    "verifier_vote_account": pubkey(&accounts[1]),
-                    "vote_program": pubkey(&accounts[2]),
-                    "vote_authority": pubkey(&accounts[3]),
-                    "config_policy": pubkey(&accounts[4]),
-                    "bundle_verifier_pages": accounts[5..].iter().map(pubkey)
-                        .collect::<Vec<_>>(),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "verifier_vote_account": pubkey(verifier_vote_account),
+                    "vote_program": pubkey(vote_program),
+                    "vote_authority": pubkey(vote_authority),
+                    "config_policy": pubkey(config_policy),
+                    "bundle_verifier_pages": pages.iter().map(pubkey).collect::<Vec<_>>(),
                 }),
             })
         }
         AuctionInstruction::ExpireBundleEscrowV2 => {
-            if !matches!(accounts.len(), 3 | 5 | 6) {
-                return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            read_auction_instruction::<ExpireBundleEscrowV2Args>(&data[1..])?;
+            let (bundle_escrow, requester_refund_recipient, config_policy, dispute_pair, winner) =
+                match accounts {
+                    [bundle_escrow, requester_refund_recipient, config_policy] => (
+                        bundle_escrow,
+                        requester_refund_recipient,
+                        config_policy,
+                        None,
+                        None,
+                    ),
+                    [bundle_escrow, requester_refund_recipient, config_policy, dispute, bond_refund] => {
+                        (
+                            bundle_escrow,
+                            requester_refund_recipient,
+                            config_policy,
+                            Some((dispute, bond_refund)),
+                            None,
+                        )
+                    }
+                    [bundle_escrow, requester_refund_recipient, config_policy, dispute, bond_refund, winner_node] => {
+                        (
+                            bundle_escrow,
+                            requester_refund_recipient,
+                            config_policy,
+                            Some((dispute, bond_refund)),
+                            Some(winner_node),
+                        )
+                    }
+                    _ => return Err(ParseInstructionError::InstructionKeyMismatch),
+                };
+            read_auction_instruction::<ExpireBundleEscrowV2Args>(payload)?;
             let mut info = json!({
-                "bundle_escrow": pubkey(&accounts[0]),
-                "requester_refund_recipient": pubkey(&accounts[1]),
-                "config_policy": pubkey(&accounts[2]),
+                "bundle_escrow": pubkey(bundle_escrow),
+                "requester_refund_recipient": pubkey(requester_refund_recipient),
+                "config_policy": pubkey(config_policy),
             });
-            if accounts.len() >= 5 {
-                info["bundle_verification_dispute"] = json!(pubkey(&accounts[3]));
-                info["bond_refund_recipient"] = json!(pubkey(&accounts[4]));
+            if let Some((dispute, bond_refund)) = dispute_pair {
+                set_field(
+                    &mut info,
+                    "bundle_verification_dispute",
+                    json!(pubkey(dispute)),
+                );
+                set_field(
+                    &mut info,
+                    "bond_refund_recipient",
+                    json!(pubkey(bond_refund)),
+                );
             }
-            if accounts.len() == 6 {
-                info["winner_node"] = json!(pubkey(&accounts[5]));
+            if let Some(winner_node) = winner {
+                set_field(&mut info, "winner_node", json!(pubkey(winner_node)));
             }
             Ok(ParsedInstruction {
                 instruction_type: "expire_bundle_escrow_v2".to_string(),
@@ -328,11 +419,12 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::InitConfigPolicyV2 => {
-            check_num_auction_accounts(accounts, 3)?;
-            let data = &data[1..];
-            let historical = data.len() == size_of::<InitConfigPolicySmallV3Args>();
+            let [authority, config_policy, system_program, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let historical = payload.len() == size_of::<InitConfigPolicySmallV3Args>();
             let init = if historical {
-                let old = read_auction_instruction::<InitConfigPolicySmallV3Args>(data)?;
+                let old = read_auction_instruction::<InitConfigPolicySmallV3Args>(payload)?;
                 InitConfigPolicyV2Args {
                     config_policy_lamports: old.config_policy_lamports,
                     initial_admin_authority: old.initial_admin_authority,
@@ -346,12 +438,12 @@ fn parse_instruction_inner(
                     ..InitConfigPolicyV2Args::zeroed()
                 }
             } else {
-                read_auction_instruction::<InitConfigPolicyV2Args>(data)?
+                read_auction_instruction::<InitConfigPolicyV2Args>(payload)?
             };
             let mut info = json!({
-                "authority": pubkey(&accounts[0]),
-                "config_policy": pubkey(&accounts[1]),
-                "system_program": pubkey(&accounts[2]),
+                "authority": pubkey(authority),
+                "config_policy": pubkey(config_policy),
+                "system_program": pubkey(system_program),
                 "config_policy_lamports": init.config_policy_lamports,
                 "initial_admin_authority": auction_pubkey(init.initial_admin_authority),
                 "service_authority": auction_pubkey(init.service_authority),
@@ -363,14 +455,26 @@ fn parse_instruction_inner(
                 "tier_configs": init.tier_configs.iter().map(request_tier_config).collect::<Vec<_>>(),
             });
             if !historical {
-                info["missed_verification_dispute_window_slots"] =
-                    json!(init.missed_verification_dispute_window_slots);
-                info["dispute_verification_window_slots"] =
-                    json!(init.dispute_verification_window_slots);
-                info["paid_verification_dispute_window_slots"] =
-                    json!(init.paid_verification_dispute_window_slots);
-                info["paid_verification_dispute_bond_lamports"] =
-                    json!(init.paid_verification_dispute_bond_lamports);
+                set_field(
+                    &mut info,
+                    "missed_verification_dispute_window_slots",
+                    json!(init.missed_verification_dispute_window_slots),
+                );
+                set_field(
+                    &mut info,
+                    "dispute_verification_window_slots",
+                    json!(init.dispute_verification_window_slots),
+                );
+                set_field(
+                    &mut info,
+                    "paid_verification_dispute_window_slots",
+                    json!(init.paid_verification_dispute_window_slots),
+                );
+                set_field(
+                    &mut info,
+                    "paid_verification_dispute_bond_lamports",
+                    json!(init.paid_verification_dispute_bond_lamports),
+                );
             }
             Ok(ParsedInstruction {
                 instruction_type: "init_config_policy_v2".to_string(),
@@ -378,13 +482,14 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::SetConfigPolicyV2 => {
-            if !(2..=3).contains(&accounts.len()) {
-                return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            let data = &data[1..];
+            let (authority, config_policy, mint) = match accounts {
+                [authority, config_policy] => (authority, config_policy, None),
+                [authority, config_policy, mint] => (authority, config_policy, Some(mint)),
+                _ => return Err(ParseInstructionError::InstructionKeyMismatch),
+            };
             let (set, small_credit_enabled) =
-                if data.len() == size_of::<SetConfigPolicySmallV3Args>() {
-                    let old = read_auction_instruction::<SetConfigPolicySmallV3Args>(data)?;
+                if payload.len() == size_of::<SetConfigPolicySmallV3Args>() {
+                    let old = read_auction_instruction::<SetConfigPolicySmallV3Args>(payload)?;
                     (
                         SetConfigPolicyV2Args {
                             patch_kind: old.patch_kind,
@@ -403,13 +508,13 @@ fn parse_instruction_inner(
                     )
                 } else {
                     (
-                        read_auction_instruction::<SetConfigPolicyV2Args>(data)?,
+                        read_auction_instruction::<SetConfigPolicyV2Args>(payload)?,
                         None,
                     )
                 };
             let mut info = json!({
-                "authority": pubkey(&accounts[0]),
-                "config_policy": pubkey(&accounts[1]),
+                "authority": pubkey(authority),
+                "config_policy": pubkey(config_policy),
                 "patch_kind": config_policy_patch_kind(set.patch_kind, small_credit_enabled.is_some()),
                 "authority_kind": config_policy_authority_kind(set.authority_kind),
                 "authority_index": set.authority_index,
@@ -421,24 +526,40 @@ fn parse_instruction_inner(
                 "authority_pubkey": auction_pubkey(set.authority),
                 "tier_config": request_tier_config(&set.tier_config),
             });
-            if accounts.len() == 3 {
-                info["mint"] = json!(pubkey(&accounts[2]));
+            if let Some(mint) = mint {
+                set_field(&mut info, "mint", json!(pubkey(mint)));
             }
             if let Some(enabled) = small_credit_enabled {
                 if set.patch_kind == ConfigPolicyV2PatchKind::SMALL_CREDIT_SETTINGS {
-                    info["small_credit_enabled"] = json!(enabled);
+                    set_field(&mut info, "small_credit_enabled", json!(enabled));
                 }
             } else {
-                info["missed_verification_dispute_window_slots"] =
-                    json!(set.missed_verification_dispute_window_slots);
-                info["dispute_verification_window_slots"] =
-                    json!(set.dispute_verification_window_slots);
-                info["paid_verification_dispute_window_slots"] =
-                    json!(set.paid_verification_dispute_window_slots);
-                info["paid_verification_dispute_bond_lamports"] =
-                    json!(set.paid_verification_dispute_bond_lamports);
+                set_field(
+                    &mut info,
+                    "missed_verification_dispute_window_slots",
+                    json!(set.missed_verification_dispute_window_slots),
+                );
+                set_field(
+                    &mut info,
+                    "dispute_verification_window_slots",
+                    json!(set.dispute_verification_window_slots),
+                );
+                set_field(
+                    &mut info,
+                    "paid_verification_dispute_window_slots",
+                    json!(set.paid_verification_dispute_window_slots),
+                );
+                set_field(
+                    &mut info,
+                    "paid_verification_dispute_bond_lamports",
+                    json!(set.paid_verification_dispute_bond_lamports),
+                );
                 if set.patch_kind == ConfigPolicyV2PatchKind::PAID_DISPUTE_BOND_RATE {
-                    info["paid_dispute_bond_bps"] = json!(set.paid_dispute_bond_bps());
+                    set_field(
+                        &mut info,
+                        "paid_dispute_bond_bps",
+                        json!(set.paid_dispute_bond_bps()),
+                    );
                 }
             }
             Ok(ParsedInstruction {
@@ -447,25 +568,57 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::InitBundleVerifierPageV2 => {
-            check_num_auction_accounts(accounts, 4)?;
-            let init = read_auction_instruction::<InitBundleVerifierPageV2Args>(&data[1..])?;
+            let [payer, bundle_escrow, bundle_verifier_page, system_program, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let init = read_auction_instruction::<InitBundleVerifierPageV2Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "init_bundle_verifier_page_v2".to_string(),
                 info: json!({
-                    "payer": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "bundle_verifier_page": pubkey(&accounts[2]),
-                    "system_program": pubkey(&accounts[3]),
+                    "payer": pubkey(payer),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "bundle_verifier_page": pubkey(bundle_verifier_page),
+                    "system_program": pubkey(system_program),
                     "bundle_verifier_page_lamports": init.bundle_verifier_page_lamports,
                     "page_index": init.page_index,
                 }),
             })
         }
         AuctionInstruction::DisputeBundleVerificationV2 => {
-            if !(6..=7).contains(&accounts.len()) {
-                return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            let (dispute, round) = DisputeBundleVerificationV2Args::decode_with_round(&data[1..])
+            let (
+                dispute_payer,
+                bundle_escrow,
+                bundle_verification_dispute,
+                bond_refund_recipient,
+                config_policy,
+                system_program,
+                auction_verifiers,
+            ) = match accounts {
+                [dispute_payer, bundle_escrow, bundle_verification_dispute, bond_refund_recipient, config_policy, system_program] => {
+                    (
+                        dispute_payer,
+                        bundle_escrow,
+                        bundle_verification_dispute,
+                        bond_refund_recipient,
+                        config_policy,
+                        system_program,
+                        None,
+                    )
+                }
+                [dispute_payer, bundle_escrow, bundle_verification_dispute, bond_refund_recipient, config_policy, system_program, auction_verifiers] => {
+                    (
+                        dispute_payer,
+                        bundle_escrow,
+                        bundle_verification_dispute,
+                        bond_refund_recipient,
+                        config_policy,
+                        system_program,
+                        Some(auction_verifiers),
+                    )
+                }
+                _ => return Err(ParseInstructionError::InstructionKeyMismatch),
+            };
+            let (dispute, round) = DisputeBundleVerificationV2Args::decode_with_round(payload)
                 .map_err(|_| ParseInstructionError::InstructionNotParsable)?;
             let kind = match dispute.kind {
                 BundleVerificationDisputeV2Kind::Unset => "unset",
@@ -474,19 +627,23 @@ fn parse_instruction_inner(
                 _ => "unknown",
             };
             let mut info = json!({
-                "dispute_payer": pubkey(&accounts[0]),
-                "bundle_escrow": pubkey(&accounts[1]),
-                "bundle_verification_dispute": pubkey(&accounts[2]),
-                "bond_refund_recipient": pubkey(&accounts[3]),
-                "config_policy": pubkey(&accounts[4]),
-                "system_program": pubkey(&accounts[5]),
+                "dispute_payer": pubkey(dispute_payer),
+                "bundle_escrow": pubkey(bundle_escrow),
+                "bundle_verification_dispute": pubkey(bundle_verification_dispute),
+                "bond_refund_recipient": pubkey(bond_refund_recipient),
+                "config_policy": pubkey(config_policy),
+                "system_program": pubkey(system_program),
                 "kind": {"name": kind, "value": u8::from(dispute.kind)},
             });
-            if accounts.len() == 7 {
-                info["auction_verifiers"] = json!(pubkey(&accounts[6]));
+            if let Some(auction_verifiers) = auction_verifiers {
+                set_field(
+                    &mut info,
+                    "auction_verifiers",
+                    json!(pubkey(auction_verifiers)),
+                );
             }
             if let Some(round) = round {
-                info["dispute_round"] = json!(round);
+                set_field(&mut info, "dispute_round", json!(round));
             }
             Ok(ParsedInstruction {
                 instruction_type: "dispute_bundle_verification_v2".to_string(),
@@ -494,19 +651,40 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::SelectBundleVerifiersV2 => {
-            if !(3..=5).contains(&accounts.len()) {
-                return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            read_auction_instruction::<SelectBundleVerifiersV2Args>(&data[1..])?;
+            let (bundle_escrow, auction_verifiers, slot_hashes, dispute, bond_refund) =
+                match accounts {
+                    [bundle_escrow, auction_verifiers, slot_hashes] => {
+                        (bundle_escrow, auction_verifiers, slot_hashes, None, None)
+                    }
+                    [bundle_escrow, auction_verifiers, slot_hashes, dispute] => (
+                        bundle_escrow,
+                        auction_verifiers,
+                        slot_hashes,
+                        Some(dispute),
+                        None,
+                    ),
+                    [bundle_escrow, auction_verifiers, slot_hashes, dispute, bond_refund] => (
+                        bundle_escrow,
+                        auction_verifiers,
+                        slot_hashes,
+                        Some(dispute),
+                        Some(bond_refund),
+                    ),
+                    _ => return Err(ParseInstructionError::InstructionKeyMismatch),
+                };
+            read_auction_instruction::<SelectBundleVerifiersV2Args>(payload)?;
             let mut info = json!({
-                "bundle_escrow": pubkey(&accounts[0]),
-                "auction_verifiers": pubkey(&accounts[1]),
-                "slot_hashes": pubkey(&accounts[2]),
-                "bundle_verification_dispute": (accounts.len() > 3)
-                    .then(|| pubkey(&accounts[3])),
+                "bundle_escrow": pubkey(bundle_escrow),
+                "auction_verifiers": pubkey(auction_verifiers),
+                "slot_hashes": pubkey(slot_hashes),
+                "bundle_verification_dispute": dispute.map(pubkey),
             });
-            if accounts.len() == 5 {
-                info["bond_refund_recipient"] = json!(pubkey(&accounts[4]));
+            if let Some(bond_refund) = bond_refund {
+                set_field(
+                    &mut info,
+                    "bond_refund_recipient",
+                    json!(pubkey(bond_refund)),
+                );
             }
             Ok(ParsedInstruction {
                 instruction_type: "select_bundle_verifiers_v2".to_string(),
@@ -514,31 +692,36 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::SlashSmallCredits => {
-            check_num_auction_accounts(accounts, 5)?;
-            let slash = read_auction_instruction::<SlashSmallCreditsArgs>(&data[1..])?;
+            let [slash_authority, config_policy, mint, token_account, token_program, ..] = accounts
+            else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let slash = read_auction_instruction::<SlashSmallCreditsArgs>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "slash_small_credits".to_string(),
                 info: json!({
-                    "slash_authority": pubkey(&accounts[0]),
-                    "config_policy": pubkey(&accounts[1]),
-                    "mint": pubkey(&accounts[2]),
-                    "token_account": pubkey(&accounts[3]),
-                    "token_program": pubkey(&accounts[4]),
+                    "slash_authority": pubkey(slash_authority),
+                    "config_policy": pubkey(config_policy),
+                    "mint": pubkey(mint),
+                    "token_account": pubkey(token_account),
+                    "token_program": pubkey(token_program),
                     "amount": slash.amount,
                     "sequence": slash.sequence,
                 }),
             })
         }
         AuctionInstruction::OpenBundleEscrowV4 => {
-            check_num_auction_accounts(accounts, 4)?;
-            let open = read_auction_instruction::<OpenBundleEscrowV4Args>(&data[1..])?;
+            let [payer, bundle_escrow, config_policy, system_program, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let open = read_auction_instruction::<OpenBundleEscrowV4Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "open_bundle_escrow_v4".to_string(),
                 info: json!({
-                    "payer": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
-                    "system_program": pubkey(&accounts[3]),
+                    "payer": pubkey(payer),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "config_policy": pubkey(config_policy),
+                    "system_program": pubkey(system_program),
                     "bundle_version": open.bundle_version,
                     "reward_tier": request_tier(open.reward_tier),
                     "bundle_hash": BASE64_STANDARD.encode(open.bundle_hash),
@@ -552,30 +735,36 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::CloseBundleVerifierPageV4 => {
-            check_num_auction_accounts(accounts, 3)?;
-            let close = read_auction_instruction::<CloseBundleVerifierPageV4Args>(&data[1..])?;
+            let [funder, bundle_escrow, bundle_verifier_page, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let close = read_auction_instruction::<CloseBundleVerifierPageV4Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "close_bundle_verifier_page_v4".to_string(),
                 info: json!({
-                    "funder": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "bundle_verifier_page": pubkey(&accounts[2]),
+                    "funder": pubkey(funder),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "bundle_verifier_page": pubkey(bundle_verifier_page),
                     "page_index": close.page_index,
                     "disputed": close.disputed,
                 }),
             })
         }
         AuctionInstruction::AuthorizeBundleDisputeEvidenceV4 => {
-            check_num_auction_accounts(accounts, 4)?;
+            let [submitter, bundle_escrow, bundle_verification_dispute, instructions_sysvar, ..] =
+                accounts
+            else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
             let authorize =
-                read_auction_instruction::<AuthorizeBundleDisputeEvidenceV4Args>(&data[1..])?;
+                read_auction_instruction::<AuthorizeBundleDisputeEvidenceV4Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "authorize_bundle_dispute_evidence_v4".to_string(),
                 info: json!({
-                    "submitter": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "bundle_verification_dispute": pubkey(&accounts[2]),
-                    "instructions_sysvar": pubkey(&accounts[3]),
+                    "submitter": pubkey(submitter),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "bundle_verification_dispute": pubkey(bundle_verification_dispute),
+                    "instructions_sysvar": pubkey(instructions_sysvar),
                     "verification_hash": BASE64_STANDARD.encode(authorize.verification_hash),
                     "page_hashes": authorize.page_hashes.iter().map(|hash| BASE64_STANDARD.encode(hash)).collect::<Vec<_>>(),
                     "quorum_verifier_bitmap": authorize.quorum_verifier_bitmap,
@@ -583,29 +772,43 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::ClaimSmallCreditsV4 => {
-            check_num_auction_accounts(accounts, 5)?;
-            read_auction_instruction::<ClaimSmallCreditsV4Args>(&data[1..])?;
+            let [bundle_escrow, config_policy, mint, token_account, token_program, ..] = accounts
+            else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            read_auction_instruction::<ClaimSmallCreditsV4Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "claim_small_credits_v4".to_string(),
                 info: json!({
-                    "bundle_escrow": pubkey(&accounts[0]),
-                    "config_policy": pubkey(&accounts[1]),
-                    "mint": pubkey(&accounts[2]),
-                    "token_account": pubkey(&accounts[3]),
-                    "token_program": pubkey(&accounts[4]),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "config_policy": pubkey(config_policy),
+                    "mint": pubkey(mint),
+                    "token_account": pubkey(token_account),
+                    "token_program": pubkey(token_program),
                 }),
             })
         }
         AuctionInstruction::OpenPricedBundleEscrowV4 => {
-            if !(4..=5).contains(&accounts.len()) {
-                return Err(ParseInstructionError::InstructionKeyMismatch);
-            }
-            let open = read_auction_instruction::<OpenPricedBundleEscrowV4Args>(&data[1..])?;
+            let (payer, bundle_escrow, config_policy, system_program, refund_recipient) =
+                match accounts {
+                    [payer, bundle_escrow, config_policy, system_program] => {
+                        (payer, bundle_escrow, config_policy, system_program, None)
+                    }
+                    [payer, bundle_escrow, config_policy, system_program, refund_recipient] => (
+                        payer,
+                        bundle_escrow,
+                        config_policy,
+                        system_program,
+                        Some(refund_recipient),
+                    ),
+                    _ => return Err(ParseInstructionError::InstructionKeyMismatch),
+                };
+            let open = read_auction_instruction::<OpenPricedBundleEscrowV4Args>(payload)?;
             let mut info = json!({
-                "payer": pubkey(&accounts[0]),
-                "bundle_escrow": pubkey(&accounts[1]),
-                "config_policy": pubkey(&accounts[2]),
-                "system_program": pubkey(&accounts[3]),
+                "payer": pubkey(payer),
+                "bundle_escrow": pubkey(bundle_escrow),
+                "config_policy": pubkey(config_policy),
+                "system_program": pubkey(system_program),
                 "bundle_version": open.bundle_version,
                 "reward_tier": request_tier(open.reward_tier),
                 "bundle_hash": BASE64_STANDARD.encode(open.bundle_hash),
@@ -617,8 +820,12 @@ fn parse_instruction_inner(
                 "expected_page_count": open.expected_page_count,
                 "pricing_commitment": BASE64_STANDARD.encode(open.pricing_commitment),
             });
-            if accounts.len() == 5 {
-                info["refund_recipient"] = json!(pubkey(&accounts[4]));
+            if let Some(refund_recipient) = refund_recipient {
+                set_field(
+                    &mut info,
+                    "refund_recipient",
+                    json!(pubkey(refund_recipient)),
+                );
             }
             Ok(ParsedInstruction {
                 instruction_type: "open_priced_bundle_escrow_v4".to_string(),
@@ -626,10 +833,12 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::PostBundlePricing => {
-            check_num_auction_accounts(accounts, 3)?;
+            let [coordinator, bundle_escrow, bundle_verifier_page, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
 
-            let (post, flux) = if data.len() == 1 + size_of::<PostFluxBundlePricingArgs>() {
-                let args = read_auction_instruction::<PostFluxBundlePricingArgs>(&data[1..])?;
+            let (post, flux) = if payload.len() == size_of::<PostFluxBundlePricingArgs>() {
+                let args = read_auction_instruction::<PostFluxBundlePricingArgs>(payload)?;
                 if args.flux.job_bitmap == 0
                     || !args
                         .flux
@@ -640,16 +849,16 @@ fn parse_instruction_inner(
                 (args.pricing, args.flux)
             } else {
                 (
-                    read_auction_instruction::<PostBundlePricingArgs>(&data[1..])?,
+                    read_auction_instruction::<PostBundlePricingArgs>(payload)?,
                     crate::FluxPagePricing::default(),
                 )
             };
             Ok(ParsedInstruction {
                 instruction_type: "post_bundle_pricing".to_string(),
                 info: json!({
-                    "coordinator": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "bundle_verifier_page": pubkey(&accounts[2]),
+                    "coordinator": pubkey(coordinator),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "bundle_verifier_page": pubkey(bundle_verifier_page),
                     "page_index": post.page_index,
                     "pricing_entry_count": post.pricing_entry_count,
                     "pricing_entries": post.pricing_entries.iter().take(usize::from(post.pricing_entry_count)).enumerate().map(|(i, entry)| {
@@ -658,10 +867,14 @@ fn parse_instruction_inner(
                             "max_output_tokens": entry.max_output_tokens,
                         });
                         if flux.is_flux(i) {
-                            row["flux_award_lamports"] = json!(entry.price_per_output_token);
-                            row["flux_award_micro_lamports"] = json!(flux.micro_lamports[i]);
+                            set_field(&mut row, "flux_award_lamports", json!(entry.price_per_output_token));
+                            set_field(
+                                &mut row,
+                                "flux_award_micro_lamports",
+                                json!(flux.micro_lamports.get(i).copied().unwrap_or(0)),
+                            );
                         } else {
-                            row["price_per_output_token"] = json!(entry.price_per_output_token);
+                            set_field(&mut row, "price_per_output_token", json!(entry.price_per_output_token));
                         }
                         row
                     }).collect::<Vec<_>>(),
@@ -669,42 +882,49 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::SealBundlePricing => {
-            check_num_auction_accounts(accounts, 2)?;
-            read_auction_instruction::<SealBundlePricingArgs>(&data[1..])?;
+            let [coordinator, bundle_escrow, pages @ ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            read_auction_instruction::<SealBundlePricingArgs>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "seal_bundle_pricing".to_string(),
                 info: json!({
-                    "coordinator": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "bundle_verifier_pages": accounts[2..].iter().map(pubkey).collect::<Vec<_>>(),
+                    "coordinator": pubkey(coordinator),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "bundle_verifier_pages": pages.iter().map(pubkey).collect::<Vec<_>>(),
                 }),
             })
         }
         AuctionInstruction::CommitAuctionSettlementV3 => {
-            check_num_auction_accounts(accounts, 4)?;
-            let commit = read_auction_instruction::<CommitAuctionSettlementV3Args>(&data[1..])?;
+            let [coordinator, bundle_escrow, config_policy, winner_vote_account, ..] = accounts
+            else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let commit = read_auction_instruction::<CommitAuctionSettlementV3Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "commit_auction_settlement_v3".to_string(),
                 info: json!({
-                    "coordinator": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
-                    "winner_vote_account": pubkey(&accounts[3]),
+                    "coordinator": pubkey(coordinator),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "config_policy": pubkey(config_policy),
+                    "winner_vote_account": pubkey(winner_vote_account),
                     "auction_hash": BASE64_STANDARD.encode(commit.auction_hash),
                     "winner_node_pubkey": pubkey(&commit.winner_node_pubkey),
                 }),
             })
         }
         AuctionInstruction::OpenSmallBundleEscrowV4 => {
-            check_num_auction_accounts(accounts, 4)?;
-            let open = read_auction_instruction::<OpenSmallBundleEscrowV4Args>(&data[1..])?;
+            let [payer, bundle_escrow, config_policy, system_program, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let open = read_auction_instruction::<OpenSmallBundleEscrowV4Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "open_small_bundle_escrow_v4".to_string(),
                 info: json!({
-                    "payer": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
-                    "system_program": pubkey(&accounts[3]),
+                    "payer": pubkey(payer),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "config_policy": pubkey(config_policy),
+                    "system_program": pubkey(system_program),
                     "bundle_version": open.bundle_version,
                     "bundle_hash": BASE64_STANDARD.encode(open.bundle_hash),
                     "coordinator": pubkey(&open.coordinator),
@@ -717,30 +937,20 @@ fn parse_instruction_inner(
             })
         }
         AuctionInstruction::CommitSmallAuctionSettlementV4 => {
-            check_num_auction_accounts(accounts, 3)?;
-            let commit =
-                read_auction_instruction::<CommitSmallAuctionSettlementV4Args>(&data[1..])?;
+            let [coordinator, bundle_escrow, config_policy, ..] = accounts else {
+                return Err(ParseInstructionError::InstructionKeyMismatch);
+            };
+            let commit = read_auction_instruction::<CommitSmallAuctionSettlementV4Args>(payload)?;
             Ok(ParsedInstruction {
                 instruction_type: "commit_small_auction_settlement_v4".to_string(),
                 info: json!({
-                    "coordinator": pubkey(&accounts[0]),
-                    "bundle_escrow": pubkey(&accounts[1]),
-                    "config_policy": pubkey(&accounts[2]),
+                    "coordinator": pubkey(coordinator),
+                    "bundle_escrow": pubkey(bundle_escrow),
+                    "config_policy": pubkey(config_policy),
                     "auction_hash": BASE64_STANDARD.encode(commit.auction_hash),
                 }),
             })
         }
-    }
-}
-
-fn check_num_auction_accounts(
-    accounts: &[[u8; 32]],
-    num: usize,
-) -> Result<(), ParseInstructionError> {
-    if accounts.len() < num {
-        Err(ParseInstructionError::InstructionKeyMismatch)
-    } else {
-        Ok(())
     }
 }
 

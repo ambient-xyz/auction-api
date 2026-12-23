@@ -73,12 +73,15 @@ pub struct RawBundleVerificationDisputeV2Data {
 
 pub type BundleVerificationDisputeV2 = RawBundleVerificationDisputeV2Data;
 
+const MAX_PAGES: usize = 3;
+const _: () = assert!(MAX_BUNDLE_VERIFIER_PAGES == 3);
+
 #[derive(Pod, Clone, Copy, Zeroable, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
 #[repr(C)]
 pub struct BundleDisputeEvidenceV4Data {
     pub verification_hash: [u8; 32],
-    pub page_hashes: [[u8; 32]; MAX_BUNDLE_VERIFIER_PAGES as usize],
+    pub page_hashes: [[u8; 32]; MAX_PAGES],
     pub authorized: u8,
     pub bond_disposition: u8,
     pub dispute_round: U32,
@@ -199,16 +202,14 @@ impl RawBundleVerificationDisputeV2Data {
         match version {
             AccountLayoutVersion::V1 => Self::LEN,
             AccountLayoutVersion::V4 => Self::LEN_V4,
-            _ => 0,
+            AccountLayoutVersion::LegacyV0
+            | AccountLayoutVersion::V2
+            | AccountLayoutVersion::V3 => 0,
         }
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Option<BundleVerificationDisputeV2Ref<'_>> {
-        if bytes.len() < Self::LEN {
-            return None;
-        }
-
-        let (header_bytes, raw_bytes) = bytes.split_at(AccountHeaderV1::LEN);
+        let (header_bytes, raw_bytes) = bytes.split_at_checked(AccountHeaderV1::LEN)?;
         let header = bytemuck::try_from_bytes::<AccountHeaderV1>(header_bytes).ok()?;
         let layout = header.layout()?;
         if layout.discriminator != AccountDiscriminator::BundleVerificationDisputeV2
@@ -217,7 +218,7 @@ impl RawBundleVerificationDisputeV2Data {
             return None;
         }
 
-        let (raw_bytes, extension) = raw_bytes.split_at(Self::PAYLOAD_LEN);
+        let (raw_bytes, extension) = raw_bytes.split_at_checked(Self::PAYLOAD_LEN)?;
         let raw = bytemuck::try_from_bytes::<RawBundleVerificationDisputeV2Data>(raw_bytes).ok()?;
         let evidence = if layout.version == AccountLayoutVersion::V4 {
             Some(bytemuck::try_from_bytes::<BundleDisputeEvidenceV4Data>(extension).ok()?)
@@ -233,12 +234,8 @@ impl RawBundleVerificationDisputeV2Data {
     }
 
     pub fn from_bytes_mut(bytes: &mut [u8]) -> Option<BundleVerificationDisputeV2Mut<'_>> {
-        if bytes.len() < Self::LEN {
-            return None;
-        }
-
         let bytes_len = bytes.len();
-        let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
+        let (header_bytes, raw_bytes) = bytes.split_at_mut_checked(AccountHeaderV1::LEN)?;
         let header = bytemuck::try_from_bytes_mut::<AccountHeaderV1>(header_bytes).ok()?;
         let layout = header.layout()?;
         if layout.discriminator != AccountDiscriminator::BundleVerificationDisputeV2
@@ -247,7 +244,7 @@ impl RawBundleVerificationDisputeV2Data {
             return None;
         }
 
-        let (raw_bytes, extension) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
+        let (raw_bytes, extension) = raw_bytes.split_at_mut_checked(Self::PAYLOAD_LEN)?;
         let raw =
             bytemuck::try_from_bytes_mut::<RawBundleVerificationDisputeV2Data>(raw_bytes).ok()?;
         let evidence = if layout.version == AccountLayoutVersion::V4 {
@@ -272,12 +269,17 @@ impl RawBundleVerificationDisputeV2Data {
             return false;
         }
 
-        let (header_bytes, raw_bytes) = bytes.split_at_mut(AccountHeaderV1::LEN);
+        let Some((header_bytes, raw_bytes)) = bytes.split_at_mut_checked(AccountHeaderV1::LEN)
+        else {
+            return false;
+        };
+        let Some((raw_bytes, extension)) = raw_bytes.split_at_mut_checked(Self::PAYLOAD_LEN) else {
+            return false;
+        };
         header_bytes.copy_from_slice(bytemuck::bytes_of(&AccountHeaderV1::with_version(
             AccountDiscriminator::BundleVerificationDisputeV2,
             version,
         )));
-        let (raw_bytes, extension) = raw_bytes.split_at_mut(Self::PAYLOAD_LEN);
         raw_bytes.copy_from_slice(bytemuck::bytes_of(self));
         extension.fill(0);
         true

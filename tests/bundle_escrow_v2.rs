@@ -1,3 +1,13 @@
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::as_conversions,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::wildcard_enum_match_arm
+)]
+
 use ambient_auction_api::{
     AccountDiscriminator, AccountHeaderV1, AccountLayoutVersion, BundleEscrowLifecycleV4Data,
     BundleEscrowPricingV4Data, BundleEscrowV2, BundleEscrowV2ReservedData, BundleEscrowV2Status,
@@ -511,5 +521,57 @@ fn bundle_escrow_v2_rejects_invalid_transitions() {
             from: BundleEscrowV2Status::FinalizedVerified,
             to: BundleEscrowV2Status::FinalizedRejected,
         }
+    );
+}
+
+#[test]
+fn claim_verifier_reward_rejects_underflow_and_out_of_bounds_without_panicking() {
+    let base = BundleEscrowV2 {
+        status: BundleEscrowV2Status::FinalizedVerified,
+        verifier_reward_remaining: [10, 20, 30],
+        ..Default::default()
+    };
+
+    for (label, index, amount) in [
+        ("out-of-bounds verifier index", VERIFIERS_PER_AUCTION, 1),
+        ("shift-overflow verifier index", 8, 1),
+        ("verifier reward underflow", 0, 11),
+    ] {
+        let mut escrow = base;
+        assert_eq!(
+            escrow.try_claim_verifier_reward(index, amount),
+            None,
+            "{label}: try_claim_verifier_reward should return None"
+        );
+        assert_eq!(
+            escrow, base,
+            "{label}: failed try_claim must leave escrow state unchanged"
+        );
+
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            escrow.claim_verifier_reward(index, amount)
+        }));
+        assert!(result.is_ok(), "{label}: claim_verifier_reward panicked");
+        assert!(!result.unwrap(), "{label}: should return false");
+        assert_eq!(
+            escrow, base,
+            "{label}: failed claim must leave escrow state unchanged"
+        );
+    }
+
+    let mut escrow = base;
+    assert_eq!(escrow.try_claim_verifier_reward(1, 5), Some(false));
+    assert_eq!(escrow.verifier_reward_remaining[1], 15);
+    assert_eq!(escrow.verifier_reward_claimed_bitmap, 0);
+
+    assert_eq!(escrow.try_claim_verifier_reward(1, 15), Some(true));
+    assert_eq!(escrow.verifier_reward_remaining[1], 0);
+    assert_eq!(escrow.verifier_reward_claimed_bitmap, 1u8 << 1);
+
+    assert!(escrow.claim_verifier_reward(2, 30));
+    assert_eq!(escrow.verifier_reward_remaining[2], 0);
+    assert_eq!(
+        escrow.verifier_reward_claimed_bitmap,
+        (1u8 << 1) | (1u8 << 2)
     );
 }
