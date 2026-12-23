@@ -60,6 +60,12 @@ serde = ["dep:bs58", "dep:serde", "dep:borsh", "solana-zero-copy/serde"]
 idl = ["dep:borsh", "dep:shank", "dep:shank_idl"]
 default = []
 
+[profile.release]
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "deny"
+
 [lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"

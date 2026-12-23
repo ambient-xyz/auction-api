@@ -83,6 +83,7 @@ pub fn with_accounts<T>(accounts: &[Account], f: impl FnOnce(&[AccountInfo]) -> 
     // SAFETY: The owned, aligned buffer contains every runtime field, resize padding,
     // and trailing program ID. Only the initialized accounts reach the callback,
     // and neither their pointers nor the deserializer's static references escape it.
+    #[allow(unsafe_code)]
     unsafe {
         let (_, count, _) = deserialize(aligned.as_mut_ptr().cast(), &mut infos);
         let infos = std::slice::from_raw_parts(infos.as_ptr().cast::<AccountInfo>(), count);

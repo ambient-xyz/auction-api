@@ -26,6 +26,7 @@ default = []
 bytemuck = "1"
 
 [lints.rust]
+unsafe_code = "deny"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
 
 [lints.clippy]
