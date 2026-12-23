@@ -575,3 +575,85 @@ fn claim_verifier_reward_rejects_underflow_and_out_of_bounds_without_panicking()
         (1u8 << 1) | (1u8 << 2)
     );
 }
+
+#[test]
+fn bundle_escrow_pricing_v4_consistency_checks_all_invariants() {
+    assert!(BundleEscrowPricingV4Data::default().is_consistent());
+    assert!(BundleEscrowPricingV4Data {
+        pricing_posted_page_bitmap: 0,
+        pricing_sealed: 0,
+        _reserved0: [0; 6],
+        pricing_commitment: [7; 32],
+    }
+    .is_consistent());
+    assert!(BundleEscrowPricingV4Data {
+        pricing_posted_page_bitmap: 0b101,
+        pricing_sealed: 0,
+        _reserved0: [0; 6],
+        pricing_commitment: [7; 32],
+    }
+    .is_consistent());
+    assert!(BundleEscrowPricingV4Data {
+        pricing_posted_page_bitmap: 0b111,
+        pricing_sealed: 1,
+        _reserved0: [0; 6],
+        pricing_commitment: [7; 32],
+    }
+    .is_consistent());
+
+    for (label, invalid) in [
+        (
+            "unpriced with pricing_sealed = 1",
+            BundleEscrowPricingV4Data {
+                pricing_sealed: 1,
+                ..Default::default()
+            },
+        ),
+        (
+            "unpriced with posted page bitmap",
+            BundleEscrowPricingV4Data {
+                pricing_posted_page_bitmap: 1,
+                ..Default::default()
+            },
+        ),
+        (
+            "unpriced with nonzero _reserved0",
+            BundleEscrowPricingV4Data {
+                _reserved0: [0, 0, 0, 0, 0, 1],
+                ..Default::default()
+            },
+        ),
+        (
+            "priced with pricing_sealed > 1",
+            BundleEscrowPricingV4Data {
+                pricing_posted_page_bitmap: 0b111,
+                pricing_sealed: 2,
+                _reserved0: [0; 6],
+                pricing_commitment: [7; 32],
+            },
+        ),
+        (
+            "priced with out-of-range page bitmap bit",
+            BundleEscrowPricingV4Data {
+                pricing_posted_page_bitmap: 0b1000,
+                pricing_sealed: 0,
+                _reserved0: [0; 6],
+                pricing_commitment: [7; 32],
+            },
+        ),
+        (
+            "priced with nonzero _reserved0",
+            BundleEscrowPricingV4Data {
+                pricing_posted_page_bitmap: 0b001,
+                pricing_sealed: 0,
+                _reserved0: [1, 0, 0, 0, 0, 0],
+                pricing_commitment: [7; 32],
+            },
+        ),
+    ] {
+        assert!(
+            !invalid.is_consistent(),
+            "{label}: BundleEscrowPricingV4Data::is_consistent must reject corrupt pricing state"
+        );
+    }
+}

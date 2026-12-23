@@ -481,6 +481,10 @@ impl ConfigPolicyV2 {
             return Err(AuctionError::InvalidVerifierQuorum);
         }
 
+        if ConfigPolicyV2Flags::from_bits(self.policy_flags.bits()).is_none() {
+            return Err(AuctionError::InvalidConfigPolicyV2Args);
+        }
+
         if !self.small_credit_settings_word_is_canonical()
             || !self.small_credit_settings().validate()
             || !self.small_credit_slash_sequence_word_is_canonical()
@@ -525,6 +529,10 @@ impl ConfigPolicyV2 {
             return Err(AuctionError::InvalidTierConfig);
         }
         if self.paid_dispute_bond_bps() > MAX_PAID_DISPUTE_BOND_BPS {
+            return Err(AuctionError::InvalidTierConfig);
+        }
+        let [_, _, r2, r3, r4, r5] = self._reserved1;
+        if [r2, r3, r4, r5] != [0; 4] {
             return Err(AuctionError::InvalidTierConfig);
         }
         let dispute_timeline = dispute_window

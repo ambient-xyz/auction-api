@@ -150,8 +150,16 @@ impl BundleEscrowLifecycleV4Data {
         self.dispute_round_bytes = [b0, b1, r0, r1, r2, r3];
     }
 
+    /// Checked increment for replay-enabled programs. Returns `None` without mutating state at `u32::MAX`.
+    pub fn try_advance_replay_dispute_round(&mut self) -> Option<u32> {
+        let next = self.replay_dispute_round().checked_add(1)?;
+        self.set_replay_dispute_round(next);
+        Some(next)
+    }
+
+    /// Saturating wrapper kept for legacy callers; prefer [`Self::try_advance_replay_dispute_round`].
     pub fn advance_replay_dispute_round(&mut self) {
-        self.set_replay_dispute_round(self.replay_dispute_round().wrapping_add(1));
+        self.set_replay_dispute_round(self.replay_dispute_round().saturating_add(1));
     }
 
     /// Reads the round on programs that predate replay support.
@@ -167,9 +175,16 @@ impl BundleEscrowLifecycleV4Data {
         self.dispute_round_bytes = [r0, r1, r2, r3, b4, b5];
     }
 
-    /// Advances the round on programs that predate replay support.
+    /// Checked increment for programs that predate replay support. Returns `None` without mutating state at `u32::MAX`.
+    pub fn try_advance_pre_replay_dispute_round(&mut self) -> Option<u32> {
+        let next = self.pre_replay_dispute_round().checked_add(1)?;
+        self.set_pre_replay_dispute_round(next);
+        Some(next)
+    }
+
+    /// Saturating wrapper kept for legacy callers; prefer [`Self::try_advance_pre_replay_dispute_round`].
     pub fn advance_pre_replay_dispute_round(&mut self) {
-        self.set_pre_replay_dispute_round(self.pre_replay_dispute_round().wrapping_add(1));
+        self.set_pre_replay_dispute_round(self.pre_replay_dispute_round().saturating_add(1));
     }
 }
 
@@ -185,6 +200,63 @@ pub struct BundleEscrowPricingV4Data {
 
     /// Hash of agreed pricing table
     pub pricing_commitment: [u8; 32],
+}
+
+impl BundleEscrowPricingV4Data {
+    /// Checks structural consistency between `pricing_commitment`, `pricing_sealed`,
+    /// `pricing_posted_page_bitmap`, and `_reserved0`.
+    pub const fn is_consistent(&self) -> bool {
+        const ALL_PAGES_MASK: u8 = (1u8 << 3) - 1;
+        const _: () = assert!(crate::MAX_BUNDLE_VERIFIER_PAGES == 3);
+
+        let [r0, r1, r2, r3, r4, r5] = self._reserved0;
+        if (r0 | r1 | r2 | r3 | r4 | r5) != 0 {
+            return false;
+        }
+        if self.pricing_sealed > 1 || (self.pricing_posted_page_bitmap & !ALL_PAGES_MASK) != 0 {
+            return false;
+        }
+        let [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31] =
+            self.pricing_commitment;
+        let commitment_is_zero = (c0
+            | c1
+            | c2
+            | c3
+            | c4
+            | c5
+            | c6
+            | c7
+            | c8
+            | c9
+            | c10
+            | c11
+            | c12
+            | c13
+            | c14
+            | c15
+            | c16
+            | c17
+            | c18
+            | c19
+            | c20
+            | c21
+            | c22
+            | c23
+            | c24
+            | c25
+            | c26
+            | c27
+            | c28
+            | c29
+            | c30
+            | c31)
+            == 0;
+        if commitment_is_zero {
+            self.pricing_sealed == 0 && self.pricing_posted_page_bitmap == 0
+        } else {
+            true
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -520,10 +592,14 @@ impl RawBundleEscrowV2Data {
         if bps > 10_000 {
             return None;
         }
-        let fraction = match award.map(|award| (award.has_flux_pricing, award.micro_lamports)) {
-            None | Some((0, 0)) => 0,
-            Some((1, micro)) if micro < MICRO_LAMPORTS_PER_LAMPORT => micro,
-            _ => return None,
+        let fraction = match award {
+            None => 0,
+            Some(award) => {
+                if !award.is_valid() {
+                    return None;
+                }
+                award.micro_lamports
+            }
         };
         const SCALE: u128 = 1_000_000;
         const _: () = assert!(MICRO_LAMPORTS_PER_LAMPORT == 1_000_000);

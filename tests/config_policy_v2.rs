@@ -208,6 +208,35 @@ fn config_policy_v2_validate_rejects_paid_dispute_bond_bps_above_10000() {
 }
 
 #[test]
+fn config_policy_v2_validate_rejects_unknown_flags_and_reserved1_padding() {
+    const MAX_SLOT_HISTORY: u64 = 512;
+
+    let mut unknown_flag = ConfigPolicyV2::production_default();
+    unknown_flag.policy_flags = ambient_auction_api::ConfigPolicyV2Flags::from_bits_retain(1 << 6);
+    assert_eq!(
+        unknown_flag.validate(AccountLayoutVersion::V4, MAX_SLOT_HISTORY),
+        Err(AuctionError::InvalidConfigPolicyV2Args)
+    );
+
+    let mut high_flag = ConfigPolicyV2::production_default();
+    high_flag.policy_flags = ambient_auction_api::ConfigPolicyV2Flags::from_bits_retain(1 << 63);
+    assert_eq!(
+        high_flag.validate(AccountLayoutVersion::V4, MAX_SLOT_HISTORY),
+        Err(AuctionError::InvalidConfigPolicyV2Args)
+    );
+
+    for reserved_idx in 2..6 {
+        let mut dirty_reserved = ConfigPolicyV2::production_default();
+        dirty_reserved._reserved1[reserved_idx] = 1;
+        assert_eq!(
+            dirty_reserved.validate(AccountLayoutVersion::V4, MAX_SLOT_HISTORY),
+            Err(AuctionError::InvalidTierConfig),
+            "_reserved1[{reserved_idx}] must be rejected when non-zero"
+        );
+    }
+}
+
+#[test]
 fn set_config_policy_v2_matches_policy_covers_every_patch_kind() {
     let mut policy = ConfigPolicyV2::production_default();
 

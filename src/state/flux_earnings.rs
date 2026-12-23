@@ -56,6 +56,17 @@ pub struct FluxEscrowAward {
     pub _reserved: [u8; 2],
 }
 
+impl FluxEscrowAward {
+    /// Checks structural invariants for a stored Flux escrow award.
+    pub const fn is_valid(&self) -> bool {
+        self.has_flux_pricing <= 1
+            && self.claimed <= 1
+            && self.micro_lamports < MICRO_LAMPORTS_PER_LAMPORT
+            && (self.has_flux_pricing != 0
+                || (self.lamports == 0 && self.micro_lamports == 0 && self.claimed == 0))
+    }
+}
+
 /// Native Flux earnings that belong to the miner identified by the account address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
 #[repr(C)]

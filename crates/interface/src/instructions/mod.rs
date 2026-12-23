@@ -160,6 +160,16 @@ fn validate_current_bundle_escrow(account: &AccountInfo) -> Result<(), ProgramEr
     validate_bundle_escrow(account, false)
 }
 
+fn validate_readonly_current_bundle_escrow(account: &AccountInfo) -> Result<(), ProgramError> {
+    if !account.is_owned_by(&ambient_auction_api::ID) {
+        return Err(ProgramError::InvalidAccountOwner);
+    }
+    let data = account.try_borrow_data()?;
+    let state = ambient_auction_api::BundleEscrowV2::from_bytes(&data)
+        .ok_or_else(|| to_program_error(AuctionError::InvalidBundleEscrowV2State))?;
+    validate_current_bundle_escrow_state(&state, false)
+}
+
 fn validate_settlement_bundle_escrow(
     account: &AccountInfo,
     writable: bool,
